@@ -108,7 +108,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .round svg { width: 22px; height: 22px; }
 #send { background: var(--accent); color: var(--accent-ink); }
 #send:disabled { opacity: .45; cursor: default; }
-#mic { background: var(--surface); border: 1.5px solid var(--accent); color: var(--accent); }
+#mic { background: var(--accent); color: var(--accent-ink); }
+#mic svg { width: 24px; height: 24px; }
 .live { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 10px 12px; }
 .orb { flex: none; width: 54px; height: 54px; border-radius: 50%; border: 0; padding: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; gap: 4px; }
 .orb i { display: block; width: 4px; height: 6px; border-radius: 2px; background: currentColor; }
@@ -215,7 +216,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
       </div>
       <div class="bar" id="typeBar">
         <textarea id="q" rows="1" placeholder="Tell me what you need" aria-label="Ask your concierge" autocomplete="off"></textarea>
-        <button class="round" id="mic" type="button" aria-label="Start a live conversation" title="Start a live conversation" hidden></button>
+        <button class="round" id="mic" type="button" aria-label="Start a voice conversation" title="Start a voice conversation" hidden></button>
         <button class="round" id="send" type="submit" aria-label="Send" title="Send"></button>
       </div>
       <p class="hint" id="hint">Demo. Dana and every record here are made up. Actions are simulated.</p>
@@ -249,7 +250,7 @@ function h(tag, props, ...kids) {
   return el;
 }
 const ICONS = {
-  mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>',
+  wave: '<path d="M4 10.5v3"/><path d="M8 7.5v9"/><path d="M12 4v16"/><path d="M16 8v8"/><path d="M20 10.5v3"/>',
   send: '<path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
   speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -1322,6 +1323,8 @@ const mouth = {
   pick() {
     try {
       const vs = speechSynthesis.getVoices().filter((v) => /^en[-_]US/i.test(v.lang));
+      const best = vs.find((v) => /natural|neural|premium|enhanced/i.test(v.name) && !/multilingual/i.test(v.name));
+      if (best) { this.voice = best; return; }
       for (const want of ["Ava", "Samantha", "Google US English", "Microsoft Aria", "Microsoft Jenny"]) {
         const v = vs.find((x) => x.name.includes(want)); if (v) { this.voice = v; return; }
       }
@@ -1412,7 +1415,7 @@ if (STANDALONE) {
 }
 const DEFAULT_HINT = hint.textContent;
 let turns = [];
-let busy = false, ctl = null, chatOff = false;
+let busy = false, ctl = null, chatOff = false, liveOk = false;
 
 function scrollDown() { logScroll.scrollTop = logScroll.scrollHeight; }
 function settle(el) {                                // a tall answer starts at its first line, not its last card
@@ -1429,10 +1432,12 @@ function paintSend() {
   sendBtn.replaceChildren(icon(busy ? "stop" : "send"));
   sendBtn.setAttribute("aria-label", busy ? "Stop" : "Send"); sendBtn.title = busy ? "Stop" : "Send";
   sendBtn.disabled = chatOff || (!busy && !q.value.trim());
+  const talk = liveOk && !chatOff && !busy && !q.value.trim();   // nothing typed: the button starts a voice conversation
+  micBtn.hidden = !talk; sendBtn.hidden = talk;
 }
 function setBusy(on) { busy = on; paintSend(); }
 function turnChatOff(why) {
-  chatOff = true; q.disabled = true; q.placeholder = "Chat is off here"; micBtn.hidden = true; $("#chips").hidden = true; paintSend();
+  chatOff = true; liveOk = false; q.disabled = true; q.placeholder = "Chat is off here"; $("#chips").hidden = true; paintSend();
   if (live.on) endLive();
   hint.textContent = why;
 }
@@ -1645,8 +1650,8 @@ function startLive() {                                // must run straight from 
   }).catch((e) => {
     const code = e && e.code;
     endLive();
-    if (code === "not_granted" || code === "unavailable") { micBtn.hidden = true; hint.textContent = "The microphone is off for this page. You can still type."; }
-    else if (code !== "stopped" && code !== "dismissed") hint.textContent = "The microphone didn't start. Tap the mic to try again.";
+    if (code === "not_granted" || code === "unavailable") { liveOk = false; paintSend(); hint.textContent = "The microphone is off for this page. You can still type."; }
+    else if (code !== "stopped" && code !== "dismissed") hint.textContent = "The microphone didn't start. Tap the voice button to try again.";
   });
 }
 function endLive(reason) {
@@ -1657,14 +1662,14 @@ function endLive(reason) {
   if (was && dict && dict.active()) dict.stop().catch(() => {});
   liveBar.hidden = true; typeBar.hidden = false; $("#chips").hidden = chatOff;
   live.state = "idle";
-  hint.textContent = reason === "hidden" ? "Paused because the page was hidden. Tap the mic to pick up again."
-    : reason === "time_limit" ? "The conversation timed out. Tap the mic to start again."
+  hint.textContent = reason === "hidden" ? "Paused because the page was hidden. Tap the voice button to pick up again."
+    : reason === "time_limit" ? "The conversation timed out. Tap the voice button to start again."
     : reason === "network" ? "Listening can't reach its speech service on this connection. You can still type."
     : reason === "blocked" ? "The microphone is blocked for this page. Allow it in the browser's settings, or type."
     : reason === "no_mic" ? "No microphone was found. You can still type."
     : reason === "unavailable" ? "Listening isn't available in this browser. You can still type." : DEFAULT_HINT;
 }
-micBtn.append(icon("mic"));
+micBtn.append(icon("wave"));
 micBtn.addEventListener("click", startLive);
 $("#liveEnd").addEventListener("click", () => endLive());
 orb.addEventListener("click", () => {                 // cut in while it is talking
@@ -1779,7 +1784,7 @@ dictationPromise.then((d) => {
     return;
   }
   d = dict;
-  micBtn.hidden = chatOff;
+  liveOk = !chatOff; paintSend();
   d.onPartial(({ text }) => {
     if (!live.on) return;
     if (live.state === "thinking" && !live.gotText && text && ctl) {   // still talking: take the question back
