@@ -13,18 +13,18 @@
 <style>
 /* Layout: one-screen phone app. Fixed top bar with two tabs, a scrolling middle, and a talk/type bar pinned to the bottom. */
 :root {
-  --bg: #F2F3F8;
+  --bg: #EEF5F3;
   --surface: #FFFFFF;
-  --surface-2: #E9EBF3;
-  --ink: #1B1F33;
-  --ink-2: #555B75;
-  --line: #D9DCE8;
-  --accent: #6B2D5C;
+  --surface-2: #DAEDE9;
+  --ink: #042315;
+  --ink-2: #4A5F5A;
+  --line: #CCDEDA;
+  --accent: #29707A;
   --accent-ink: #FFFFFF;
-  --accent-soft: #F3E6EF;
-  --good: #1B6E4B;  --good-soft: #DFF1E7;
+  --accent-soft: #DDEFEF;
+  --good: #15733A;  --good-soft: #DDF5E6;
   --warn: #8A5200;  --warn-soft: #FAEDD0;
-  --bad: #A8231C;   --bad-soft: #FAE3E1;
+  --bad: #C2321E;   --bad-soft: #FBE5E0;
   --info: #2A569F;  --info-soft: #E2EBF9;
   --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --font-body: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
@@ -33,17 +33,17 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14151F; --surface: #1D1F2D; --surface-2: #272A3B; --ink: #ECEDF5; --ink-2: #A6ABC2; --line: #353950;
-    --accent: #DDA0CB; --accent-ink: #2A0F23; --accent-soft: #3A2436;
-    --good: #84D3AC; --good-soft: #1B382C; --warn: #F0C272; --warn-soft: #3D3016;
+    --bg: #041A12; --surface: #0A2A20; --surface-2: #123A30; --ink: #E4F4F1; --ink-2: #9DBBB3; --line: #234A40;
+    --accent: #7CCBD5; --accent-ink: #042315; --accent-soft: #12414A;
+    --good: #4CDD84; --good-soft: #0E3F25; --warn: #F0C272; --warn-soft: #3D3016;
     --bad: #F3A59F; --bad-soft: #45211F; --info: #A2C0F3; --info-soft: #1F2D49;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #14151F; --surface: #1D1F2D; --surface-2: #272A3B; --ink: #ECEDF5; --ink-2: #A6ABC2; --line: #353950;
-  --accent: #DDA0CB; --accent-ink: #2A0F23; --accent-soft: #3A2436;
-  --good: #84D3AC; --good-soft: #1B382C; --warn: #F0C272; --warn-soft: #3D3016;
+  --bg: #041A12; --surface: #0A2A20; --surface-2: #123A30; --ink: #E4F4F1; --ink-2: #9DBBB3; --line: #234A40;
+  --accent: #7CCBD5; --accent-ink: #042315; --accent-soft: #12414A;
+  --good: #4CDD84; --good-soft: #0E3F25; --warn: #F0C272; --warn-soft: #3D3016;
   --bad: #F3A59F; --bad-soft: #45211F; --info: #A2C0F3; --info-soft: #1F2D49;
   color-scheme: dark;
 }
@@ -670,7 +670,7 @@ function renderCare() {
   const appts = kind("appointment").slice().sort((a, b) => (a.cancelled ? 1 : 0) - (b.cancelled ? 1 : 0) || a.date - b.date);
   const attn = attention();
   const timeOf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-  care.replaceChildren(
+  care.replaceChildren(...[
     activity.length ? section("Done for you today", activity.length + (activity.length === 1 ? " action" : " actions"),
       h("div", { class: "attn done" }, activity.map((a) =>
         h("div", { class: "did" }, h("span", { class: "n", text: timeOf.format(a.at) }), h("span", null, h("strong", { text: a.text }), h("small", { text: "Simulated for this demo" })))))) : null,
@@ -702,7 +702,7 @@ function renderCare() {
       STANDALONE && AGENT.id ? h("p", null, "The voice is an AI, not a person. Voice conversations are recorded and may be shared with ElevenLabs and its AI model providers. ",
         h("a", { href: "https://elevenlabs.io/privacy-policy", target: "_blank", rel: "noopener", text: "ElevenLabs privacy policy" })) : null,
       h("button", { class: "act", type: "button", text: "Start the demo over", onclick: startOver }))
-  );
+  ].filter(Boolean));
   const count = $("#attnCount"); count.textContent = attn.length || ""; count.hidden = !attn.length;
 }
 
