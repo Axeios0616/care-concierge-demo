@@ -814,7 +814,7 @@ function tidy(t) {
 const STANDALONE = !(window.claude && typeof window.claude.use === "function");
 /* A human-sounding live voice for the stand-alone page: an ElevenLabs voice agent, when one is set here.
    With no id, or when the service can't be had, the device's own voice and the built-in script carry on. */
-const AGENT = { id: "agent_5801m8yjsxh1fkbrgjb72j5d8n37", prompt: true, vars: false, sdk: "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm" };
+const AGENT = { id: "agent_5801m8yjsxh1fkbrgjb72j5d8n37", prompt: true, vars: false, link: "websocket", sdk: "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm" };
 if (STANDALONE) { const a = new URLSearchParams(location.search).get("agent"); if (a && /^[\w-]{8,64}$/.test(a)) AGENT.id = a; }
 const agent = { c: null, down: false, why: "", kit: null, idle: null, think: null, run: 0, heard: false };
 const agentOn = () => STANDALONE && !!AGENT.id && !agent.down;
@@ -1916,7 +1916,7 @@ async function startAgent() {                         // runs straight from the 
     const next = byId["apt-1"];
     const hello = "Hi Dana, I'm your AI care concierge. " + (attention()[0] && !next.cancelled ? "Your visit with Dr. Rao is " + F.long.format(next.date) + " at " + next.time + ". " : "") + "What can I do for you?";
     const opts = {
-      agentId: AGENT.id, connectionType: "webrtc", clientTools: agentTools(), stripAudioTags: true,
+      agentId: AGENT.id, connectionType: AGENT.link, clientTools: agentTools(), stripAudioTags: true,
       onConnect: () => { if (!still()) return; if (live.state === "starting") setLive("listening"); agentTouch(); },
       onDisconnect: (d) => {
         if (!still()) return;
