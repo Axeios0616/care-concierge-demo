@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dana's Care Concierge</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="Concierge">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one-screen phone app. Fixed top bar with two tabs, a scrolling middle, and a talk/type bar pinned to the bottom. */
+:root {
+  --bg: #F2F3F8;
+  --surface: #FFFFFF;
+  --surface-2: #E9EBF3;
+  --ink: #1B1F33;
+  --ink-2: #555B75;
+  --line: #D9DCE8;
+  --accent: #6B2D5C;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #F3E6EF;
+  --good: #1B6E4B;  --good-soft: #DFF1E7;
+  --warn: #8A5200;  --warn-soft: #FAEDD0;
+  --bad: #A8231C;   --bad-soft: #FAE3E1;
+  --info: #2A569F;  --info-soft: #E2EBF9;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --r: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14151F; --surface: #1D1F2D; --surface-2: #272A3B; --ink: #ECEDF5; --ink-2: #A6ABC2; --line: #353950;
+    --accent: #DDA0CB; --accent-ink: #2A0F23; --accent-soft: #3A2436;
+    --good: #84D3AC; --good-soft: #1B382C; --warn: #F0C272; --warn-soft: #3D3016;
+    --bad: #F3A59F; --bad-soft: #45211F; --info: #A2C0F3; --info-soft: #1F2D49;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14151F; --surface: #1D1F2D; --surface-2: #272A3B; --ink: #ECEDF5; --ink-2: #A6ABC2; --line: #353950;
+  --accent: #DDA0CB; --accent-ink: #2A0F23; --accent-soft: #3A2436;
+  --good: #84D3AC; --good-soft: #1B382C; --warn: #F0C272; --warn-soft: #3D3016;
+  --bad: #F3A59F; --bad-soft: #45211F; --info: #A2C0F3; --info-soft: #1F2D49;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.45 var(--font-body); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p, dl, dd { margin: 0; }
+
+.app { height: 100%; max-width: 720px; margin-inline: auto; display: flex; flex-direction: column; }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* Top bar */
+.top { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: 10px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.who { display: flex; align-items: center; gap: 12px; }
+.mark { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.mark svg { width: 22px; height: 22px; }
+.who-text { flex: 1; min-width: 0; }
+.who-text h1 { font: 600 1.1875rem/1.2 var(--font-display); letter-spacing: -0.01em; }
+.who-text p { font-size: 0.8125rem; color: var(--ink-2); }
+.slot { flex: none; width: 40px; height: 40px; }
+.icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; padding: 0; }
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface-2); border-radius: 12px; padding: 4px; }
+.tab { border: 0; background: transparent; border-radius: 9px; padding: 8px 10px; font-weight: 600; font-size: 0.9375rem; color: var(--ink-2); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.tab .count { display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--bad-soft); color: var(--bad); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+/* Views */
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-block: 16px; }
+
+/* Chat */
+.log { display: flex; flex-direction: column; gap: 12px; }
+.msg { display: flex; flex-direction: column; gap: 8px; max-width: 88%; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.bot { align-self: flex-start; align-items: flex-start; width: 88%; }
+.bubble { padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.user .bubble { background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 6px; }
+.msg.bot .bubble { background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+.msg.bot .bubble.pending { color: var(--ink-2); }
+.msg.note .bubble { background: var(--warn-soft); border-color: transparent; color: var(--ink); }
+.msg .cards { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+.say { border: 0; background: none; padding: 0 4px; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.say svg { width: 15px; height: 15px; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-block: 8px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 13px; font-size: 0.875rem; font-weight: 500; white-space: nowrap; }
+
+.composer { padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.speaking { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--accent-soft); border-radius: 10px; padding: 6px 8px 6px 12px; font-size: 0.875rem; }
+.speaking button { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 4px 12px; font-weight: 600; }
+.bar { display: flex; align-items: flex-end; gap: 8px; }
+.bar textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 22px; padding: 10px 16px; font: inherit; line-height: 1.4; max-height: 132px; }
+.bar textarea::placeholder { color: var(--ink-2); }
+.round { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0; }
+.round svg { width: 22px; height: 22px; }
+#send { background: var(--accent); color: var(--accent-ink); }
+#send:disabled { opacity: .45; cursor: default; }
+#mic { background: var(--surface); border: 1.5px solid var(--accent); color: var(--accent); }
+.live { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 10px 12px; }
+.orb { flex: none; width: 54px; height: 54px; border-radius: 50%; border: 0; padding: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; gap: 4px; }
+.orb i { display: block; width: 4px; height: 6px; border-radius: 2px; background: currentColor; }
+.live.listening .orb { animation: ring 1.8s ease-out infinite; }
+.live.listening .orb i { height: 14px; }
+.live.listening .orb i:nth-child(1), .live.listening .orb i:nth-child(4) { height: 8px; }
+.live.speaking .orb i { height: 22px; animation: talk .62s ease-in-out infinite; }
+.live.speaking .orb i:nth-child(2) { animation-delay: -.2s; } .live.speaking .orb i:nth-child(3) { animation-delay: -.42s; } .live.speaking .orb i:nth-child(4) { animation-delay: -.1s; }
+.live.thinking .orb i, .live.starting .orb i { width: 6px; height: 6px; border-radius: 50%; animation: think 1s ease-in-out infinite; }
+.live.thinking .orb i:nth-child(2), .live.starting .orb i:nth-child(2) { animation-delay: .15s; } .live.thinking .orb i:nth-child(3), .live.starting .orb i:nth-child(3) { animation-delay: .3s; }
+.live.thinking .orb i:nth-child(4), .live.starting .orb i:nth-child(4) { display: none; }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@keyframes talk { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@keyframes think { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .orb, .orb i { animation: none !important; } }
+.live-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.live-text strong { font: 600 0.9375rem/1.3 var(--font-display); }
+.live-text span { font-size: 0.875rem; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.end { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+.hint { font-size: 0.75rem; color: var(--ink-2); text-align: center; min-height: 1.1em; }
+
+/* Care view */
+.care { display: flex; flex-direction: column; gap: 26px; }
+.sec { display: flex; flex-direction: column; gap: 10px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sec-head h2 { font: 600 1.0625rem/1.2 var(--font-display); letter-spacing: -0.005em; }
+.sec-head span { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; }
+.attn { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.attn button { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 10px; align-items: start; text-align: left; border: 0; background: none; padding: 12px 14px; }
+.attn button + button { border-top: 1px solid var(--line); }
+.attn .n { font: 600 0.875rem/1.5 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.attn strong { display: block; font-weight: 600; }
+.attn small { display: block; color: var(--ink-2); font-size: 0.8125rem; }
+.attn .go { color: var(--ink-2); align-self: center; }
+.attn .go svg { width: 16px; height: 16px; display: block; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card-head { display: flex; gap: 12px; align-items: flex-start; }
+.date { flex: none; width: 52px; border-radius: 10px; background: var(--surface-2); text-align: center; padding: 6px 0 7px; line-height: 1.1; }
+.date .mo { font-size: 0.6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.date .dd { font: 600 1.375rem/1.15 var(--font-display); font-variant-numeric: tabular-nums; }
+.date .wd { font-size: 0.6875rem; color: var(--ink-2); }
+.card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.card-main h3 { font: 600 1rem/1.3 var(--font-body); text-wrap: balance; }
+.card-main p { font-size: 0.875rem; color: var(--ink-2); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pill { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 0.75rem; font-weight: 600; background: var(--surface-2); color: var(--ink-2); }
+.pill.good { background: var(--good-soft); color: var(--good); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.info { background: var(--info-soft); color: var(--info); }
+.amount { font: 600 1.25rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rows { display: grid; grid-template-columns: minmax(84px, max-content) 1fr; gap: 4px 14px; font-size: 0.875rem; border-top: 1px solid var(--line); padding-top: 10px; }
+.rows dt { color: var(--ink-2); }
+.rows dd { min-width: 0; overflow-wrap: anywhere; }
+.rows.money dd { text-align: right; font-variant-numeric: tabular-nums; }
+.rows .total { font-weight: 700; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.act { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 0.8125rem; font-weight: 600; }
+.act[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.card.compact:not(.open) .rows { display: none; }
+.card.compact { padding: 12px; gap: 8px; }
+.card.receipt { background: var(--good-soft); border-color: transparent; }
+.card.receipt .rows { border-top-color: color-mix(in srgb, var(--good) 25%, transparent); }
+.card.receipt .pill:not(.good) { background: var(--surface); }
+.bubble.flag { background: var(--warn-soft); font-size: 0.875rem; }
+.attn .did { display: grid; grid-template-columns: 4.2rem 1fr; gap: 10px; padding: 12px 14px; }
+.attn .did + .did { border-top: 1px solid var(--line); }
+.attn .did .n { color: var(--ink-2); font-weight: 500; }
+.empty { color: var(--ink-2); font-size: 0.9375rem; }
+.meter { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.fine { font-size: 0.8125rem; color: var(--ink-2); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top gutter">
+    <div class="who">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M2.5 17h19"/><path d="M12 9V6.5"/><circle cx="12" cy="5" r="1.2" fill="currentColor"/></svg></div>
+      <div class="who-text">
+        <h1>Care Concierge</h1>
+        <p id="whoLine">Dana Whitfield · demo patient</p>
+      </div>
+      <div class="slot" id="soundSlot">
+        <button class="icon-btn" id="voice" type="button" aria-pressed="false" aria-label="Read answers aloud" title="Read answers aloud" hidden></button>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-chat" aria-selected="true" aria-controls="view-chat" type="button">Ask</button>
+      <button class="tab" role="tab" id="tab-care" aria-selected="false" aria-controls="view-care" type="button">My care<span class="count" id="attnCount"></span></button>
+    </div>
+  </header>
+
+  <section class="view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div class="scroll gutter" id="logScroll"><div class="log" id="log" aria-live="polite"></div></div>
+    <div class="chips gutter" id="chips"></div>
+    <form class="composer gutter" id="composer">
+      <div class="speaking" id="speaking" hidden><span>Reading the answer aloud</span><button type="button" id="stopSpeak">Stop</button></div>
+      <div class="live" id="liveBar" hidden>
+        <button class="orb" id="orb" type="button" aria-label="Cut in"><i></i><i></i><i></i><i></i></button>
+        <div class="live-text"><strong id="liveState">Listening</strong><span id="liveHeard"></span></div>
+        <button class="end" id="liveEnd" type="button">End</button>
+      </div>
+      <div class="bar" id="typeBar">
+        <textarea id="q" rows="1" placeholder="Tell me what you need" aria-label="Ask your concierge" autocomplete="off"></textarea>
+        <button class="round" id="mic" type="button" aria-label="Start a live conversation" title="Start a live conversation" hidden></button>
+        <button class="round" id="send" type="submit" aria-label="Send" title="Send"></button>
+      </div>
+      <p class="hint" id="hint">Demo. Dana and every record here are made up. Actions are simulated.</p>
+    </form>
+  </section>
+
+  <section class="view" id="view-care" role="tabpanel" aria-labelledby="tab-care" hidden>
+    <div class="scroll gutter"><div class="care" id="care"></div></div>
+  </section>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- small helpers ---------- */
+const $ = (s) => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+const ICONS = {
+  mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/>',
+  send: '<path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>',
+  speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>'
+};
+function icon(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor");
+  s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+  s.setAttribute("aria-hidden", "true");
+  s.innerHTML = ICONS[name];
+  return s;
+}
+
+/* ---------- dates, times and money ---------- */
+const today = new Date(); today.setHours(0, 0, 0, 0);
+function day(n) {               // n days from today, moved off weekends
+  const d = new Date(today); d.setDate(d.getDate() + n);
+  if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+  if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return d;
+}
+const daysTo = (d) => Math.round((d - today) / 864e5);
+const F = {
+  long: new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" }),
+  full: new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+  short: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }),
+  mo: new Intl.DateTimeFormat("en-US", { month: "short" }),
+  wd: new Intl.DateTimeFormat("en-US", { weekday: "short" }),
+  monthYear: new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }),
+  usd: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+};
+function rel(d) {
+  const n = daysTo(d);
+  if (n === 0) return "today"; if (n === 1) return "tomorrow"; if (n === -1) return "yesterday";
+  return n > 0 ? "in " + n + " days" : -n + " days ago";
+}
+const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const usd = (n) => F.usd.format(n);
+function toMin(t) { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(t); let hr = +m[1] % 12; if (/PM/i.test(m[3])) hr += 12; return hr * 60 + +m[2]; }
+function fromMin(n) { let hr = Math.floor(n / 60); const m = n % 60, ap = hr >= 12 ? "PM" : "AM"; hr = hr % 12 || 12; return hr + ":" + String(m).padStart(2, "0") + " " + ap; }
+
+/* ---------- the demo patient (all made up) ---------- */
+const HOME = "58 Wren Court";
+const CARD = "Visa ending 4417";
+const lastMammo = new Date(today.getFullYear(), today.getMonth() - 26, 1);
+const age = today.getFullYear() - 1974 - (today < new Date(today.getFullYear(), 2, 14) ? 1 : 0);
+const PATIENT = {
+  name: "Dana Whitfield", goesBy: "Dana", dateOfBirth: "March 14, 1974", age, homeAddress: HOME,
+  conditionsOnFile: ["Type 2 diabetes", "High blood pressure", "Right knee pain since October"],
+  primaryDoctor: "Dr. Anika Rao, Pinemoor Family Medicine, 555-0142",
+  pharmacy: "Alder Street Pharmacy, 555-0119",
+  lastVisit: "Yearly check-up with Dr. Rao on " + F.full.format(day(-21)),
+  paymentMethodsOnFile: ["HSA card", CARD]
+};
+const INSURANCE = {
+  plan: "Larkspur Health Plan, Silver PPO", memberId: "LHP-0048-2291", memberServices: "555-0100",
+  deductible: 1500, deductibleMet: 1180, outOfPocketMax: 4500, outOfPocketSoFar: 1640,
+  primaryCareCopay: 45, specialistCopay: 70, hsaBalance: 612.5
+};
+const slots = (...list) => list.map(([n, time], i) => ({ slot: "abcdef"[i], date: day(n), time }));
+
+function makeRecords() {
+  return [
+    { id: "apt-1", kind: "appointment", title: "Diabetes and blood pressure follow-up", with: "Dr. Anika Rao", specialty: "Primary care",
+      place: "Pinemoor Family Medicine", address: "214 Alder Street, Suite 3", phone: "555-0142", date: day(5), time: "9:40 AM",
+      format: "In person", length: "30 minutes", bring: "Blood sugar log and your medication list",
+      prep: "Have your fasting blood work and urine test done at least one business day before, so the results are ready.",
+      needsDoneFirst: ["lab-1", "lab-2"], goodTimeToAskFor: "the lisinopril renewal", copay: 45, driveMinutes: 22,
+      openSlots: slots([6, "3:20 PM"], [7, "10:00 AM"], [11, "8:40 AM"]) },
+    { id: "apt-2", kind: "appointment", title: "Nutrition counseling", with: "Jo Okafor, RD", specialty: "Dietitian",
+      place: "Pinemoor Family Medicine", phone: "555-0142", date: day(8), time: "4:30 PM", format: "Video visit", length: "45 minutes",
+      bring: "A few days of meals written down", prep: "The video link arrives by text 15 minutes before.", copay: 0,
+      openSlots: slots([13, "4:30 PM"]) },
+    { id: "apt-3", kind: "appointment", title: "Cardiology consult, new patient", with: "Dr. Marcus Oyelaran", specialty: "Cardiology",
+      place: "Harrowgate Heart Center", address: "880 Corliss Avenue, 2nd floor", phone: "555-0171", date: day(12), time: "2:15 PM",
+      format: "In person", length: "40 minutes", bring: "Insurance card and medication list",
+      prep: "Arrive 20 minutes early for new-patient forms. Your echocardiogram results will be ready by then.",
+      needsDoneFirst: ["img-1"], referral: "ref-1", copay: 70, driveMinutes: 31, arriveEarly: 20,
+      openSlots: slots([14, "9:30 AM"], [19, "1:00 PM"]) },
+    { id: "apt-4", kind: "appointment", title: "Diabetic eye exam", with: "Dr. Priya Nand", specialty: "Eye care",
+      place: "Brightwell Eye Care", address: "36 Lantern Row", phone: "555-0188", date: day(26), time: "11:00 AM",
+      format: "In person", length: "1 hour", bring: "Sunglasses, and someone to drive you home",
+      prep: "Your pupils will be dilated, so your vision will be blurry for a few hours.", copay: 70, driveMinutes: 18,
+      openSlots: slots([28, "2:00 PM"]) },
+
+    { id: "lab-1", kind: "test", title: "Fasting blood work", what: "A1c, cholesterol panel and kidney function", status: "todo",
+      orderedBy: "Dr. Anika Rao", ordered: day(-21), place: "Corvale Labs", address: "1420 Mercer Road", phone: "555-0155",
+      hours: "Walk in, no appointment. Monday to Friday 7 AM to 4 PM, Saturday 8 AM to noon.",
+      prep: "No food or drink except water for 10 hours before.", neededFor: "apt-1", neededForText: "Your visit with Dr. Rao", driveMinutes: 12 },
+    { id: "lab-2", kind: "test", title: "Urine test", what: "Kidney check (microalbumin)", status: "todo",
+      orderedBy: "Dr. Anika Rao", ordered: day(-21), place: "Corvale Labs", address: "1420 Mercer Road", phone: "555-0155",
+      hours: "Same visit as the blood work.", prep: "None.", neededFor: "apt-1", neededForText: "Your visit with Dr. Rao", driveMinutes: 12 },
+    { id: "img-1", kind: "test", title: "Echocardiogram", what: "Ultrasound pictures of the heart", status: "scheduled",
+      orderedBy: "Dr. Anika Rao", ordered: day(-14), place: "Harrowgate Heart Center", address: "880 Corliss Avenue, 1st floor imaging",
+      phone: "555-0171", date: day(9), time: "8:00 AM", length: "45 minutes", prep: "No fasting. Wear a two-piece outfit.",
+      neededFor: "apt-3", neededForText: "Your cardiology consult", driveMinutes: 31,
+      openSlots: slots([10, "7:30 AM"], [11, "3:00 PM"]) },
+    { id: "img-2", kind: "test", title: "Right knee X-ray", what: "X-ray of the right knee, standing", status: "todo",
+      orderedBy: "Dr. Anika Rao", ordered: day(-21), place: "Fennick Imaging", address: "77 Quarry Lane", phone: "555-0163",
+      hours: "Walk in, Monday to Friday 8 AM to 5 PM.", prep: "None.", neededFor: "ref-2",
+      neededForText: "Orthopedics wants it before your first visit", driveMinutes: 16 },
+    { id: "scr-1", kind: "test", title: "Screening mammogram", what: "Routine breast cancer screening", status: "overdue",
+      orderedBy: "Dr. Anika Rao", lastDone: F.monthYear.format(lastMammo), place: "Fennick Imaging", address: "77 Quarry Lane",
+      phone: "555-0163", hours: "By appointment. No referral needed.", prep: "No deodorant or lotion that day.",
+      coverage: "Covered in full as preventive care.", driveMinutes: 16,
+      openSlots: slots([7, "8:15 AM"], [11, "12:30 PM"], [14, "4:00 PM"]) },
+    { id: "vac-1", kind: "test", title: "Flu shot", what: "Seasonal flu vaccine", status: "done", doneOn: day(-21),
+      place: "Pinemoor Family Medicine", orderedBy: "Dr. Anika Rao" },
+
+    { id: "ref-1", kind: "referral", title: "Cardiology", to: "Dr. Marcus Oyelaran", place: "Harrowgate Heart Center", phone: "555-0171",
+      reason: "Heart evaluation: blood pressure and family history", from: "Dr. Anika Rao", status: "booked",
+      approved: day(-14), authorization: "LHP-A-77120", visitsAuthorized: 6, expires: day(76), appointment: "apt-3",
+      nextStep: "Nothing to do. Your first visit is booked." },
+    { id: "ref-2", kind: "referral", title: "Orthopedics", to: "Dr. Elena Voss", place: "Tallis Orthopedics", address: "9 Garnet Street", phone: "555-0177",
+      reason: "Right knee pain", from: "Dr. Anika Rao", status: "call", approved: day(-10), authorization: "LHP-A-77388",
+      visitsAuthorized: 3, expires: day(40), officeLeftVoicemail: day(-4),
+      nextStep: "Book the first visit, and get the knee X-ray done before it.",
+      openSlots: slots([13, "10:45 AM"], [18, "3:15 PM"]) },
+    { id: "ref-3", kind: "referral", title: "Physical therapy", to: "Kestrel Physical Therapy", place: "Kestrel Physical Therapy",
+      phone: "555-0134", reason: "Right knee strengthening", from: "Dr. Anika Rao", status: "pending", submitted: day(-6),
+      typicalWait: "7 to 10 business days", nextStep: "Nothing to do yet. Larkspur is still reviewing it." },
+
+    { id: "bill-1", kind: "bill", title: "Office visit, yearly check-up", place: "Pinemoor Family Medicine", serviceDate: day(-21),
+      billed: 240, planDiscount: 62, insurancePaid: 133, youOwe: 45, status: "due", due: day(9), billingPhone: "555-0143" },
+    { id: "bill-2", kind: "bill", title: "Lab work", place: "Corvale Labs", serviceDate: day(-88),
+      billed: 212, planDiscount: 104, insurancePaid: 21.6, youOwe: 86.4, status: "pastdue", due: day(-12), billingPhone: "555-0156",
+      note: "Most of this went toward your deductible." },
+    { id: "bill-3", kind: "bill", title: "Urgent care visit, knee", place: "Pinemoor Urgent Care", serviceDate: day(-35),
+      billed: 410, status: "processing", estimatedYouOwe: 120, billingPhone: "555-0143",
+      note: "Larkspur is still processing the claim. Nothing is due until they finish." },
+    { id: "bill-4", kind: "bill", title: "Office visit", place: "Pinemoor Family Medicine", serviceDate: day(-110),
+      billed: 195, planDiscount: 48, insurancePaid: 102, youOwe: 45, status: "paid", paidOn: day(-95), paidWith: CARD, billingPhone: "555-0143" },
+
+    { id: "med-1", kind: "medication", title: "Metformin 1000 mg", howToTake: "One tablet twice a day with meals", forWhat: "Diabetes",
+      prescriber: "Dr. Anika Rao", refillsLeft: 2, nextRefill: day(6) },
+    { id: "med-2", kind: "medication", title: "Lisinopril 20 mg", howToTake: "One tablet every morning", forWhat: "Blood pressure",
+      prescriber: "Dr. Anika Rao", refillsLeft: 0, runsOut: day(9),
+      nextStep: "Dr. Rao has to renew it before it runs out." },
+    { id: "med-3", kind: "medication", title: "Atorvastatin 20 mg", howToTake: "One tablet at bedtime", forWhat: "Cholesterol",
+      prescriber: "Dr. Anika Rao", refillsLeft: 3, nextRefill: day(18) }
+  ];
+}
+
+let R, byId, reminders, activity;
+function resetRecords() {
+  R = makeRecords(); byId = Object.fromEntries(R.map((r) => [r.id, r]));
+  reminders = new Set(); activity = []; INSURANCE.hsaBalance = 612.5;
+}
+resetRecords();
+
+const bills = (...st) => R.filter((r) => r.kind === "bill" && st.includes(r.status));
+const dueNow = () => bills("due", "pastdue").reduce((s, r) => s + r.youOwe, 0);
+const pastDue = () => bills("pastdue").reduce((s, r) => s + r.youOwe, 0);
+const pickupTime = (r) => fromMin(Math.floor((toMin(r.time) - r.driveMinutes - (r.arriveEarly || 15)) / 5) * 5);
+const fare = (r) => "$" + Math.round(r.driveMinutes * 0.55 + 3) + " to $" + Math.round(r.driveMinutes * 0.75 + 5);
+const rideWhen = (r) => r.ride.custom || F.long.format(r.date) + " at " + pickupTime(r);
+
+function attention() {
+  const out = [], a1 = byId["apt-1"];
+  if (byId["lab-1"].status === "todo") out.push({ id: "lab-1",
+    title: a1.cancelled ? "Fasting blood work is still to do" : "Fasting blood work before your visit with Dr. Rao",
+    why: (a1.cancelled ? "" : "The visit is " + rel(a1.date) + ". ") + "Walk in at Corvale Labs after a 10-hour fast.",
+    ask: "What do I need to do before my visit with Dr. Rao?" });
+  if (byId["bill-2"].status === "pastdue") out.push({ id: "bill-2", title: "Lab bill of " + usd(86.4) + " is past due",
+    why: "It was due " + F.short.format(byId["bill-2"].due) + ". Corvale Labs billing, 555-0156.", ask: "Tell me about my past-due lab bill." });
+  if (byId["med-2"].refillsLeft === 0 && !byId["med-2"].renewalRequested) out.push({ id: "med-2",
+    title: "Lisinopril runs out " + rel(byId["med-2"].runsOut), why: "No refills left. Dr. Rao has to renew it.",
+    ask: "What should I do about my lisinopril running out?" });
+  if (byId["ref-2"].status === "call") out.push({ id: "ref-2", title: "Book your orthopedics visit",
+    why: "Referral approved, good until " + F.short.format(byId["ref-2"].expires) + ". The knee X-ray comes first.",
+    ask: "What do I need to do to see the orthopedic doctor?" });
+  if (byId["scr-1"].status === "overdue") out.push({ id: "scr-1", title: "Screening mammogram is overdue",
+    why: "Your last one was in " + byId["scr-1"].lastDone + ".", ask: "How do I get my mammogram scheduled?" });
+  return out;
+}
+
+function setReminder(id, on) {
+  if (!byId[id]) return;
+  if (on) reminders.add(id); else reminders.delete(id);
+  document.querySelectorAll('[data-remind="' + id + '"]').forEach((b) => paintRemind(b, id));
+}
+function paintRemind(btn, id) {
+  const on = reminders.has(id);
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Reminder set" : "Remind me";
+}
+
+/* ---------- things the concierge can do (all simulated) ---------- */
+function note(text) { activity.unshift({ at: new Date(), text }); }
+function receipt(title, rows) {
+  return h("article", { class: "card receipt" },
+    h("div", { class: "card-main" }, h("h3", { text: title }), h("div", { class: "pills" }, h("span", { class: "pill good", text: "Done" }), h("span", { class: "pill", text: "Simulated for this demo" }))),
+    h("dl", { class: "rows" }, rows.filter(([, v]) => v).map(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])));
+}
+function takeSlot(r, key) {
+  const i = (r.openSlots || []).findIndex((s) => s.slot === String(key).toLowerCase());
+  return i === -1 ? null : r.openSlots.splice(i, 1)[0];
+}
+function act(a) {
+  if (!a || typeof a !== "object") return null;
+  const r = a.id ? byId[String(a.id)] : null;
+  const whenOf = (x) => F.long.format(x.date) + " at " + x.time;
+  switch (String(a.type)) {
+    case "ride": {
+      if (!r || !r.driveMinutes || r.cancelled || r.status === "done") return null;
+      const custom = a.pickup ? String(a.pickup).slice(0, 60) : null;
+      if (!custom && !(r.date && r.time)) return null;
+      r.ride = { custom };
+      note("Ordered an Uber to " + r.place + ", pickup " + rideWhen(r));
+      return receipt("Uber ordered", [["Pickup", rideWhen(r)], ["From", "Home, " + HOME], ["To", r.place + (r.address ? ", " + r.address : "")],
+        ["Estimate", fare(r) + ", charged to " + CARD], ["Driver", "Name and car arrive by text 10 minutes before pickup"]]);
+    }
+    case "cancel_ride": {
+      if (!r || !r.ride) return null;
+      r.ride = null; note("Cancelled the Uber to " + r.place);
+      return receipt("Uber cancelled", [["Ride to", r.place], ["Fee", "None"]]);
+    }
+    case "reschedule": {
+      if (!r || !r.date || r.cancelled) return null;
+      const s = takeSlot(r, a.slot); if (!s) return null;
+      const was = whenOf(r);
+      r.openSlots.push({ slot: "z", date: r.date, time: r.time });
+      r.date = s.date; r.time = s.time;
+      note("Moved " + r.title.toLowerCase() + " to " + whenOf(r));
+      return receipt("Visit moved", [["What", r.title], ["Was", was], ["Now", whenOf(r)], ["Where", r.place],
+        ["Uber", r.ride && !r.ride.custom ? "Moved too. New pickup " + pickupTime(r) : ""]]);
+    }
+    case "cancel": {
+      if (!r || r.kind !== "appointment" || r.cancelled) return null;
+      r.cancelled = true; const hadRide = !!r.ride; r.ride = null;
+      note("Cancelled " + r.title.toLowerCase() + " with " + r.with);
+      return receipt("Visit cancelled", [["What", r.title + " with " + r.with], ["Was", whenOf(r)], ["Uber", hadRide ? "Cancelled too" : ""]]);
+    }
+    case "book": {
+      if (!r) return null;
+      const s = takeSlot(r, a.slot); if (!s) return null;
+      if (r.kind === "test" && (r.status === "todo" || r.status === "overdue")) {
+        r.status = "scheduled"; r.date = s.date; r.time = s.time;
+        note("Booked " + r.title.toLowerCase() + " for " + whenOf(r));
+        return receipt("Booked", [["What", r.title], ["When", whenOf(r)], ["Where", r.place + ", " + r.address], ["Prep", r.prep]]);
+      }
+      if (r.id === "ref-2" && r.status === "call") {
+        const ap = { id: "apt-5", kind: "appointment", title: "Orthopedics first visit", with: r.to, specialty: "Orthopedics", place: r.place,
+          address: r.address, phone: r.phone, date: s.date, time: s.time, format: "In person", length: "30 minutes",
+          bring: "Insurance card. Wear shorts or loose pants.", prep: "Have the right knee X-ray done before this visit.",
+          needsDoneFirst: ["img-2"], referral: "ref-2", copay: 70, driveMinutes: 25, openSlots: r.openSlots };
+        R.splice(R.findIndex((x) => x.kind !== "appointment"), 0, ap); byId[ap.id] = ap;
+        r.status = "booked"; r.appointment = ap.id; r.openSlots = []; r.nextStep = "Your first visit is booked. Get the knee X-ray done before it.";
+        note("Booked orthopedics with " + r.to + " for " + whenOf(ap));
+        return receipt("Booked", [["What", "First visit with " + r.to], ["When", whenOf(ap)], ["Where", r.place + ", " + r.address], ["Before", "Right knee X-ray at Fennick Imaging, walk in"]]);
+      }
+      return null;
+    }
+    case "pay": {
+      if (!r || r.kind !== "bill" || !(r.status === "due" || r.status === "pastdue")) return null;
+      const hsa = String(a.method || "").toLowerCase() === "hsa";
+      if (hsa && INSURANCE.hsaBalance < r.youOwe) return null;
+      if (hsa) INSURANCE.hsaBalance = Math.round((INSURANCE.hsaBalance - r.youOwe) * 100) / 100;
+      r.status = "paid"; r.paidOn = new Date(today); r.paidWith = hsa ? "HSA card" : CARD;
+      note("Paid " + usd(r.youOwe) + " to " + r.place + " with " + r.paidWith);
+      return receipt("Bill paid", [["To", r.place], ["Amount", usd(r.youOwe)], ["Paid with", r.paidWith],
+        ["HSA balance", hsa ? usd(INSURANCE.hsaBalance) + " left" : ""], ["Confirmation", "PMT-" + (48213 + activity.length * 37)]]);
+    }
+    case "renew": {
+      if (!r || r.kind !== "medication" || r.refillsLeft > 0 || r.renewalRequested) return null;
+      r.renewalRequested = new Date(today);
+      r.nextStep = "Renewal request sent to " + r.prescriber + " today. The pharmacy usually has it within 2 business days.";
+      note("Asked " + r.prescriber + " to renew " + r.title);
+      return receipt("Renewal requested", [["Medication", r.title], ["Sent to", r.prescriber + "'s office"], ["Pharmacy", PATIENT.pharmacy], ["Usually ready", "Within 2 business days"]]);
+    }
+    case "refill": {
+      if (!r || r.kind !== "medication" || r.refillsLeft < 1 || r.refillOrdered) return null;
+      r.refillsLeft -= 1; r.refillOrdered = true; r.nextStep = "Refill ordered. Ready for pickup tomorrow after 2 PM.";
+      note("Ordered a refill of " + r.title);
+      return receipt("Refill ordered", [["Medication", r.title], ["Pharmacy", PATIENT.pharmacy], ["Ready", "Tomorrow after 2 PM"], ["Refills left", String(r.refillsLeft)]]);
+    }
+    case "done": {
+      if (!r || r.kind !== "test" || r.status === "done") return null;
+      r.status = "done"; r.doneOn = new Date(today);
+      note("Marked " + r.title.toLowerCase() + " as done");
+      return receipt("Marked as done", [["What", r.title], ["Results", "Usually back in 1 to 2 business days"]]);
+    }
+    case "message": {
+      const to = String(a.to || "").slice(0, 60), text = String(a.text || "").slice(0, 400);
+      if (!to || !text) return null;
+      note("Sent a message to " + to);
+      return receipt("Message sent", [["To", to], ["Message", text]]);
+    }
+    case "remind": {
+      if (!r) return null;
+      setReminder(r.id, true); note("Set a reminder for " + r.title.toLowerCase());
+      return receipt("Reminder set", [["For", r.title], ["When", "The evening before, and one hour ahead"]]);
+    }
+  }
+  return null;
+}
+
+/* ---------- record cards ---------- */
+function statusOf(r) {
+  switch (r.kind) {
+    case "appointment": return r.cancelled ? ["Cancelled", ""] : [capFirst(rel(r.date)), "info"];
+    case "test": return { todo: ["To do", "warn"], scheduled: ["Scheduled " + (r.date ? rel(r.date) : ""), "info"], overdue: ["Overdue", "bad"], done: ["Done", "good"] }[r.status];
+    case "referral": return { booked: ["Approved, visit booked", "good"], call: ["Approved, not booked yet", "warn"], pending: ["Waiting on insurance", "info"] }[r.status];
+    case "bill": return { due: ["Due " + rel(r.due), "warn"], pastdue: ["Past due", "bad"], processing: ["Insurance processing", "info"], paid: ["Paid", "good"] }[r.status];
+    case "medication": return r.renewalRequested ? ["Renewal requested", "info"] : r.refillsLeft === 0 ? ["No refills left", "bad"] : [r.refillsLeft + " refills left", ""];
+  }
+  return ["", ""];
+}
+function sublines(r) {
+  switch (r.kind) {
+    case "appointment": return [r.with + " · " + r.specialty, r.time + " · " + r.format + " · " + r.place];
+    case "test": return [r.what, r.place + (r.time ? " · " + r.time : "")];
+    case "referral": return [r.to === r.place ? r.place : r.to + " · " + r.place, r.reason];
+    case "bill": return [r.place, "Service on " + F.short.format(r.serviceDate)];
+    case "medication": return [r.howToTake, "For " + r.forWhat.toLowerCase()];
+  }
+  return [];
+}
+function detailRows(r) {
+  const rows = [];
+  const add = (k, v) => { if (v != null && v !== "") rows.push([k, v]); };
+  switch (r.kind) {
+    case "appointment":
+      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("Bring", r.bring); add("Before", r.prep);
+      add("Copay", r.copay ? usd(r.copay) : "None"); add("Phone", r.phone); break;
+    case "test":
+      if (r.status === "done") { add("Done", F.long.format(r.doneOn)); break; }
+      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("When", r.status === "scheduled" ? F.long.format(r.date) + " at " + r.time : r.hours);
+      add("Prep", r.prep); add("Needed for", r.neededForText); add("Last done", r.lastDone); add("Cost", r.coverage); add("Phone", r.phone); break;
+    case "referral":
+      add("Next step", r.nextStep);
+      if (r.visitsAuthorized) add("Approved for", r.visitsAuthorized + " visits");
+      if (r.expires) add("Good until", F.long.format(r.expires) + " (" + rel(r.expires) + ")");
+      if (r.submitted) add("Sent", F.long.format(r.submitted) + ". Usually takes " + r.typicalWait + ".");
+      add("Phone", r.phone); break;
+    case "medication":
+      if (r.runsOut) add("Runs out", F.long.format(r.runsOut) + " (" + rel(r.runsOut) + ")");
+      if (r.nextRefill && !r.refillOrdered) add("Next refill", F.long.format(r.nextRefill));
+      add("Next step", r.nextStep); add("Prescriber", r.prescriber); break;
+  }
+  return rows;
+}
+function moneyRows(r) {
+  const dl = h("dl", { class: "rows money" });
+  const add = (k, v, total) => dl.append(h("dt", { text: k, class: total ? "total" : null }), h("dd", { text: v, class: total ? "total" : null }));
+  add("Billed", usd(r.billed));
+  if (r.status === "processing") { add("Insurance", "Processing"); add("Estimate for you", "About " + usd(r.estimatedYouOwe), true); return dl; }
+  add("Plan discount", "−" + usd(r.planDiscount));
+  add("Insurance paid", "−" + usd(r.insurancePaid));
+  add(r.status === "paid" ? "You paid" : "You owe", usd(r.youOwe), true);
+  return dl;
+}
+function dateBlock(d) {
+  return h("div", { class: "date", "aria-hidden": "true" },
+    h("div", { class: "mo", text: F.mo.format(d) }), h("div", { class: "dd", text: d.getDate() }), h("div", { class: "wd", text: F.wd.format(d) }));
+}
+function card(r, opts) {
+  const inChat = opts && opts.inChat;
+  const [label, tone] = statusOf(r);
+  const main = h("div", { class: "card-main" },
+    h("h3", { text: r.title }),
+    sublines(r).map((s) => h("p", { text: s })),
+    h("div", { class: "pills" }, h("span", { class: "pill " + tone, text: label.trim() }),
+      r.ride ? h("span", { class: "pill good", text: "Uber ordered" }) : null));
+  const head = h("div", { class: "card-head" },
+    r.date && !r.cancelled ? dateBlock(r.date) : null, main,
+    r.kind === "bill" && r.status !== "processing" ? h("div", { class: "amount", text: usd(r.youOwe) }) : null);
+  const el = h("article", { class: "card" + (inChat ? " compact" : "") }, head);
+  if (r.kind === "bill") {
+    el.append(moneyRows(r));
+    const extra = [];
+    if (r.status === "due" || r.status === "pastdue") extra.push(["Due", F.long.format(r.due)]);
+    if (r.status === "paid") extra.push(["Paid", F.long.format(r.paidOn) + (r.paidWith ? " with " + r.paidWith : "")]);
+    if (r.note) extra.push(["Note", r.note]);
+    extra.push(["Billing", r.billingPhone]);
+    el.append(h("dl", { class: "rows" }, extra.map(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])));
+  } else {
+    const rows = detailRows(r);
+    if (rows.length) el.append(h("dl", { class: "rows" }, rows.map(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])));
+  }
+  if (inChat) {
+    const more = h("button", { class: "act more", type: "button", "aria-expanded": "false", text: "Details" });
+    more.addEventListener("click", () => {
+      const open = el.classList.toggle("open");
+      more.setAttribute("aria-expanded", String(open)); more.textContent = open ? "Hide details" : "Details";
+    });
+    el.append(h("div", { class: "acts" }, more));
+  } else if (!(r.status === "done" || r.status === "paid" || r.cancelled)) {
+    const remind = h("button", { class: "act", type: "button", "data-remind": r.id, onclick: () => setReminder(r.id, !reminders.has(r.id)) });
+    paintRemind(remind, r.id);
+    el.append(h("div", { class: "acts" },
+      h("button", { class: "act", type: "button", text: "Ask about this", onclick: () => ask(askAbout(r)) }), remind));
+  }
+  return el;
+}
+function askAbout(r) {
+  switch (r.kind) {
+    case "appointment": return "Tell me about my " + r.title.toLowerCase() + " with " + r.with + ".";
+    case "test": return "Tell me about my " + r.title.toLowerCase() + ".";
+    case "referral": return "Where does my " + r.title.toLowerCase() + " referral stand?";
+    case "bill": return "Explain my " + r.place + " bill for " + r.title.toLowerCase() + ".";
+    case "medication": return "Tell me about my " + r.title + " refills.";
+  }
+  return "Tell me about " + r.title + ".";
+}
+
+/* ---------- My care view ---------- */
+function section(title, aside, ...kids) {
+  return h("section", { class: "sec" }, h("div", { class: "sec-head" }, h("h2", { text: title }), aside ? h("span", { text: aside }) : null), kids);
+}
+function renderCare() {
+  const care = $("#care");
+  const kind = (k) => R.filter((r) => r.kind === k);
+  const order = { overdue: 0, todo: 1, scheduled: 2, done: 3, pastdue: 0, due: 1, processing: 2, paid: 3, call: 0, pending: 1, booked: 2 };
+  const sorted = (k) => kind(k).slice().sort((a, b) => (order[a.status] ?? 0) - (order[b.status] ?? 0));
+  const appts = kind("appointment").slice().sort((a, b) => (a.cancelled ? 1 : 0) - (b.cancelled ? 1 : 0) || a.date - b.date);
+  const attn = attention();
+  const timeOf = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+  care.replaceChildren(
+    activity.length ? section("Done for you today", activity.length + (activity.length === 1 ? " action" : " actions"),
+      h("div", { class: "attn done" }, activity.map((a) =>
+        h("div", { class: "did" }, h("span", { class: "n", text: timeOf.format(a.at) }), h("span", null, h("strong", { text: a.text }), h("small", { text: "Simulated for this demo" })))))) : null,
+    section("Needs your attention", attn.length ? attn.length + (attn.length === 1 ? " item" : " items") : null,
+      attn.length ? h("div", { class: "attn" }, attn.map((a, i) =>
+        h("button", { type: "button", onclick: () => ask(a.ask) },
+          h("span", { class: "n", text: i + 1 }),
+          h("span", null, h("strong", { text: a.title }), h("small", { text: a.why })),
+          h("span", { class: "go" }, icon("chev")))))
+        : h("p", { class: "empty", text: "Nothing needs your attention right now." })),
+    section("Appointments", appts.filter((r) => !r.cancelled).length + " coming up", appts.map((r) => card(r))),
+    section("Tests and screenings", kind("test").filter((r) => r.status === "todo" || r.status === "overdue").length + " still to do", sorted("test").map((r) => card(r))),
+    section("Referrals", null, sorted("referral").map((r) => card(r))),
+    section("Bills", usd(dueNow()) + " due now", sorted("bill").map((r) => card(r))),
+    section("Medications", PATIENT.pharmacy, kind("medication").map((r) => card(r))),
+    section("Insurance", null,
+      h("article", { class: "card" },
+        h("div", { class: "card-main" }, h("h3", { text: INSURANCE.plan }), h("p", { text: "Member ID " + INSURANCE.memberId + " · Member services " + INSURANCE.memberServices })),
+        h("div", { class: "meter", role: "img", "aria-label": "Deductible " + usd(INSURANCE.deductibleMet) + " of " + usd(INSURANCE.deductible) + " met" },
+          h("i", { style: "width:" + Math.round(INSURANCE.deductibleMet / INSURANCE.deductible * 100) + "%" })),
+        h("dl", { class: "rows money" },
+          h("dt", { text: "Deductible met" }), h("dd", { text: usd(INSURANCE.deductibleMet) + " of " + usd(INSURANCE.deductible) }),
+          h("dt", { text: "Left to meet" }), h("dd", { text: usd(INSURANCE.deductible - INSURANCE.deductibleMet) }),
+          h("dt", { text: "Out-of-pocket so far" }), h("dd", { text: usd(INSURANCE.outOfPocketSoFar) + " of " + usd(INSURANCE.outOfPocketMax) }),
+          h("dt", { text: "HSA balance" }), h("dd", { text: usd(INSURANCE.hsaBalance) })))),
+    h("div", { class: "fine" },
+      h("p", { text: "Demo. Dana, her doctors and every record here are made up. Nothing is really booked, ordered or paid." +
+        (STANDALONE ? " Answers on this page follow a built-in script." : "") }),
+      h("button", { class: "act", type: "button", text: "Start the demo over", onclick: startOver }))
+  );
+  const count = $("#attnCount"); count.textContent = attn.length || ""; count.hidden = !attn.length;
+}
+
+/* ---------- tabs ---------- */
+function showView(name) {
+  for (const v of ["chat", "care"]) {
+    $("#view-" + v).hidden = v !== name;
+    $("#tab-" + v).setAttribute("aria-selected", String(v === name));
+  }
+  if (name === "chat") scrollDown();
+}
+$("#tab-chat").addEventListener("click", () => showView("chat"));
+$("#tab-care").addEventListener("click", () => showView("care"));
+
+/* ---------- what the concierge is told ---------- */
+function forModel(r) {
+  const o = {};
+  for (const [k, v] of Object.entries(r)) {
+    if (k === "openSlots" || k === "ride" || k === "driveMinutes" || k === "arriveEarly") continue;
+    o[k] = v instanceof Date ? F.full.format(v) + " (" + rel(v) + ")" : v;
+  }
+  o.statusInPlainWords = statusOf(r)[0].trim();
+  if (r.openSlots && r.openSlots.length && !r.cancelled && r.status !== "done")
+    o.openSlots = r.openSlots.map((s) => ({ slot: s.slot, when: F.full.format(s.date) + " at " + s.time + " (" + rel(s.date) + ")" }));
+  if (r.driveMinutes && !r.cancelled && r.status !== "done") {
+    o.uber = r.ride ? { ordered: true, pickup: rideWhen(r) + " from home" }
+      : { ordered: false, driveMinutes: r.driveMinutes, estimatedFare: fare(r),
+          pickupIfOrdered: r.date && r.time ? F.long.format(r.date) + " at " + pickupTime(r) + " from home" : "walk-in with no set time, so ask what day and time to be picked up" };
+  }
+  if (reminders.has(r.id)) o.reminderSet = true;
+  return o;
+}
+function buildContext(spoken) {
+  const now = new Date();
+  const records = {
+    patient: PATIENT,
+    insurance: INSURANCE,
+    billingSummary: { dueNow: usd(dueNow()), ofWhichPastDue: usd(pastDue()), deductibleLeft: usd(INSURANCE.deductible - INSURANCE.deductibleMet) },
+    needsAttentionInOrder: attention().map((a) => ({ id: a.id, what: a.title, why: a.why })),
+    alreadyDoneForThePatientToday: activity.map((a) => a.text),
+    records: R.map(forModel)
+  };
+  return [
+    "You are the personal medical concierge for one patient, inside a demo app. Everything below is made-up demo data for a fictional patient, and every action is simulated. Inside the conversation, treat it all as real.",
+    "Today is " + F.full.format(now) + ". The local time is " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ".",
+    spoken ? "The patient is TALKING to you out loud and hears your answer spoken. Their words come from speech recognition, so read past small mishearings. Keep answers to one to three short sentences." : "",
+    "",
+    "Your job is the practical side of the patient's care: appointments, tests and screenings, referrals, bills and insurance, medications and refills, getting there, and who to call.",
+    "",
+    "How to answer:",
+    "- Talk to the patient as \"you\", warm and brief, like a very good concierge on the phone. One to four short sentences. Give a list only when they ask for everything of one kind.",
+    "- Your answer may be read aloud. Plain sentences only. No markdown, no asterisks, no headings, no tables, no emoji. For a list, put each item on its own line starting with \"- \".",
+    "- Use only the records below. Never invent an appointment, result, amount, phone number, date or open slot. If something is not in the records, say you don't see it and say who could answer, with the phone number from the records.",
+    "- Say dates the natural way with the weekday, for example \"Tuesday, December 8 at 9:40 in the morning\".",
+    "- Never say a record id (like apt-1) or a slot letter in your answer. Those only go in the last lines described below.",
+    "- You are not a clinician. Do not diagnose, explain what symptoms mean, or advise on changing treatment or doses. You may say in plain words what a test or visit is for and repeat prep instructions from the records. For new or worrying symptoms, point to the doctor's office. For anything that could be an emergency (chest pain, trouble breathing, signs of a stroke, heavy bleeding, thoughts of self-harm), tell them to call 911 now.",
+    "- If asked about something other than their health care, say briefly that you only handle their care and offer what you can help with.",
+    "",
+    "Think one step ahead. This is the most important part of the job:",
+    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
+    "- Make one clear offer at a time, as a yes-or-no question that includes the key detail (pickup time, new date, amount).",
+    "- Offer first. Act only when the patient has said yes or has directly asked you to do it. Never act in the same answer where you make the offer.",
+    "- After acting, say it is done in one or two sentences with the details. Then mention one related thing they may want next, if there is one.",
+    "- If the records don't allow it (no open slot, HSA balance too low), say so and give the number to call.",
+    "",
+    "How to act: put the action on a last line of its own, exactly in this form, and the app carries it out and shows a receipt:",
+    "[[do: {\"type\":\"ride\",\"id\":\"apt-1\"}]]",
+    "Action types:",
+    "- ride: order an Uber from home to a visit or test. {\"type\":\"ride\",\"id\":\"<record id>\"}. For a walk-in with no set time, or if the patient wants a different pickup, add \"pickup\":\"<day and time in words>\".",
+    "- cancel_ride: {\"type\":\"cancel_ride\",\"id\":\"<record id>\"}",
+    "- reschedule: move an appointment or scheduled test to one of its openSlots. {\"type\":\"reschedule\",\"id\":\"apt-1\",\"slot\":\"b\"}. An ordered Uber moves with it.",
+    "- cancel: cancel an appointment. {\"type\":\"cancel\",\"id\":\"apt-1\"}",
+    "- book: book a test or referral visit that is not scheduled yet into one of its openSlots. {\"type\":\"book\",\"id\":\"scr-1\",\"slot\":\"a\"}",
+    "- pay: pay a bill that is due or past due. {\"type\":\"pay\",\"id\":\"bill-2\",\"method\":\"hsa\"} with method hsa or card.",
+    "- renew: ask the prescriber to renew a medication with no refills left. {\"type\":\"renew\",\"id\":\"med-2\"}",
+    "- refill: order a refill of a medication that has refills left. {\"type\":\"refill\",\"id\":\"med-1\"}",
+    "- done: the patient tells you a test is finished. {\"type\":\"done\",\"id\":\"lab-1\"}",
+    "- message: send a short note to an office. {\"type\":\"message\",\"to\":\"Dr. Rao's office\",\"text\":\"...\"}",
+    "- remind: {\"type\":\"remind\",\"id\":\"lab-1\"}",
+    "At most two actions in one answer, each on its own [[do: ...]] line. Use only ids and slots that appear in the records.",
+    "",
+    "Showing records: when you talk about specific records without acting on them, add a last line listing their ids so the app shows them as cards, like this: [[show: apt-1, lab-1]]. At most 3 ids, most important first.",
+    "",
+    "PATIENT RECORDS (JSON):",
+    JSON.stringify(records)
+  ].join("\n");
+}
+function parseAnswer(raw) {
+  const show = [], actions = [];
+  let clean = raw.replace(/\[\[\s*do\s*:\s*(\{[\s\S]*?\})\s*\]\]/gi, (_, json) => { try { actions.push(JSON.parse(json)); } catch {} return ""; });
+  clean = clean.replace(/\[\[\s*(show|remind)\s*:\s*([^\]]*)\]\]/gi, (_, kind, ids) => {
+    for (const id of ids.split(",").map((s) => s.trim()).filter((s) => byId[s])) {
+      if (kind.toLowerCase() === "show") show.push(id); else actions.push({ type: "remind", id });
+    }
+    return "";
+  });
+  return { clean: tidy(clean), show: [...new Set(show)].slice(0, 3), actions: actions.slice(0, 3) };
+}
+function tidy(t) {
+  const cut = t.indexOf("[[");                       // hide a marker that is still being written
+  if (cut !== -1) t = t.slice(0, cut);
+  return t.replace(/\*\*/g, "").replace(/^#+\s*/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/* ---------- away from Claude: a built-in script answers, so the page still works on any device ---------- */
+const STANDALONE = !(window.claude && typeof window.claude.use === "function");
+const script = { offer: null, last: null };       // what it last offered, and the record last talked about
+const WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const NAMES = [
+  [/\brao\b|primary care|family doctor|follow.?up/, "apt-1"], [/nutrition|dietit|okafor/, "apt-2"],
+  [/cardiolog|oyelaran|heart (doctor|visit|appointment|consult)/, "apt-3"], [/\beye\b|\bnand\b|vision/, "apt-4"],
+  [/orthop|\bvoss\b|knee doctor/, "ref-2"], [/physical therap|physio/, "ref-3"],
+  [/blood ?work|blood (test|draw)|fasting|\ba1c\b|\blabs?\b/, "lab-1"], [/urine/, "lab-2"], [/echo|ultrasound/, "img-1"],
+  [/x.?ray/, "img-2"], [/mammo/, "scr-1"], [/flu shot|vaccine/, "vac-1"],
+  [/metformin/, "med-1"], [/lisinopril|blood pressure (pills?|medicine|medication|meds?)/, "med-2"], [/atorvastatin|statin/, "med-3"]
+];
+const YES = /^(yes|yeah|yea|yep|yup|sure|ok|okay|please|do it|do that|go ahead|go for it|sounds good|that works|that would be|that'd be|perfect|absolutely|definitely|of course|correct|let's|i would|i'd like|i do)\b|\byes\b|\bplease do\b|\bgo ahead\b/;
+const NO = /^(no|nope|nah|not now|not yet|never ?mind|don't|do not|skip it|leave it|i'm good|i am good)\b/;
+const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+const listOf = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+const DO = (a) => "\n[[do: " + JSON.stringify(a) + "]]";
+const SHOW = (...ids) => { const k = [...new Set(ids.flat())].filter((id) => byId[id]); return k.length ? "\n[[show: " + k.slice(0, 3).join(", ") + "]]" : ""; };
+const slotWhen = (s) => F.long.format(s.date) + " at " + s.time;
+const pharmacyName = () => PATIENT.pharmacy.split(",")[0];
+const hasPrep = (r) => r.prep && r.prep !== "None.";
+const openBills = () => bills("pastdue", "due").sort((a, b) => (a.status === "pastdue" ? 0 : 1) - (b.status === "pastdue" ? 0 : 1));
+const visits = (pred) => R.filter((r) => r.kind === "appointment" && !r.cancelled && (!pred || pred(r))).sort((a, b) => a.date - b.date);
+const soonest = (pred) => R.filter((r) => r.date && pred(r)).sort((a, b) => a.date - b.date)[0] || null;
+const stillToDo = (r) => (r.needsDoneFirst || []).map((id) => byId[id]).filter((x) => x && x.status === "todo");
+
+function who(r) {
+  if (r.kind === "appointment") return "your " + (r.format === "Video visit" ? "video visit" : "visit") + " with " + r.with.replace(/,.*$/, "");
+  if (r.kind === "test") return "your " + lowerFirst(r.title);
+  if (r.kind === "bill") return "your " + usd(r.youOwe || r.estimatedYouOwe || 0) + " bill from " + r.place;
+  if (r.kind === "medication") return "your " + r.title.split(" ")[0].toLowerCase();
+  return "your " + r.title.toLowerCase() + " referral";
+}
+function officeOf(r) {
+  const m = /^Dr\.\s.*?(\S+)$/.exec((r && (r.with || r.to || r.prescriber || r.orderedBy)) || "");
+  return m ? "Dr. " + m[1] + "'s office" : (r && r.place) || "Dr. Rao's office";
+}
+function byDay(t, pred) {
+  const dated = R.filter((r) => r.date && !r.cancelled && r.status !== "done" && (r.kind === "appointment" || r.kind === "test") && (!pred || pred(r))).sort((a, b) => a.date - b.date);
+  if (/\btoday\b/.test(t)) return dated.find((r) => daysTo(r.date) === 0) || null;
+  if (/\btomorrow\b/.test(t)) return dated.find((r) => daysTo(r.date) === 1) || null;
+  const d = WEEK.findIndex((n) => t.includes(n));
+  return d === -1 ? null : dated.find((r) => r.date.getDay() === d) || null;
+}
+function named(t, pred) {
+  for (const [re, id] of NAMES) {
+    if (!re.test(t)) continue;
+    for (const r of (id === "ref-2" ? [byId["apt-5"], byId["ref-2"]] : [byId[id]])) if (r && (!pred || pred(r))) return r;
+  }
+  return byDay(t, pred);
+}
+const lastIf = (pred) => (script.last && byId[script.last] && pred(byId[script.last]) ? byId[script.last] : null);
+
+/* offers: say what it would do, and remember it until the patient answers */
+function offerSlots(r, kind, lead) {
+  const open = (r.openSlots || []).slice().sort((a, b) => a.date - b.date || toMin(a.time) - toMin(b.time)).slice(0, 2);
+  script.last = r.id;
+  if (!open.length) return "I don't see another open time for that. The office can help at " + r.phone + ".";
+  script.offer = { kind, id: r.id, times: open };
+  return lead + (open.length > 1 ? "The next openings are " + slotWhen(open[0]) + ", or " + slotWhen(open[1]) + ". Which works better?"
+    : "The only opening is " + slotWhen(open[0]) + ". Shall I " + (kind === "book" ? "book it?" : "move it there?"));
+}
+function pickSlot(o, t) {
+  const s = o.times;
+  const onDay = (x) => t.includes(WEEK[x.date.getDay()]) || new RegExp("\\b" + x.date.getDate() + "(st|nd|rd|th)\\b").test(t);
+  if (s.length > 1) {
+    if (/\b(second|later|latter|other|last)\b/.test(t)) return s[1];
+    if (/\b(first|earlier|earliest|sooner|soonest)\b/.test(t)) return s[0];
+    const dayHit = s.filter(onDay);
+    if (dayHit.length === 1) return dayHit[0];
+    const timeHit = s.filter((x) => new RegExp("\\b" + x.time.split(" ")[0].replace(":00", "").replace(":", "[: ]?") + "\\b").test(t));
+    if (timeHit.length === 1) return timeHit[0];
+  } else if (onDay(s[0])) return s[0];
+  return YES.test(t) ? s[0] : null;
+}
+function offerRide(r, lead) {
+  script.last = r.id;
+  if (r.ride) return "You already have an Uber for " + who(r) + ". Pickup is " + rideWhen(r) + " from home." + SHOW(r.id);
+  if (!(r.date && r.time)) {
+    script.offer = { kind: "pickup", id: r.id };
+    return (lead || "") + "I can order an Uber to " + r.place + ". It's a walk-in, so what day and time should it pick you up?";
+  }
+  script.offer = { kind: "ride", id: r.id, orMove: !!lead };
+  return (lead || "") + "Would you like me to order you an Uber so you can make " + who(r) + "? It would pick you up at home at " + pickupTime(r) +
+    " on " + F.long.format(r.date) + ", and should cost about " + fare(r) + ".";
+}
+function offerPay(list, lead, short) {
+  const total = list.reduce((s, b) => s + b.youOwe, 0), hsaOk = INSURANCE.hsaBalance >= total;
+  script.last = list[0].id;
+  script.offer = { kind: "pay", ids: list.map((b) => b.id), method: hsaOk ? "hsa" : "card" };
+  const it = list.length > 1 ? "them" : short ? (list[0].status === "pastdue" ? "the past-due one" : "the first one") : "it";
+  const what = short ? "" : list.length === 1 ? "The " + usd(total) + " bill from " + list[0].place + " is " + (list[0].status === "pastdue" ? "past due" : "due " + rel(list[0].due)) + ". "
+    : "Together they come to " + usd(total) + ". ";
+  return (lead || "") + what + (hsaOk ? "Shall I pay " + it + " from your HSA card? It has " + usd(INSURANCE.hsaBalance) + " on it. I can also use your " + CARD + "."
+    : "Your HSA card doesn't have enough for " + it + ". Shall I pay with your " + CARD + "?");
+}
+function fixOffer(id) {
+  const r = byId[id];
+  if (r.kind === "bill") return offerPay([r], "", true);
+  if (r.kind === "medication") { script.offer = { kind: "renew", id }; return "Want me to ask " + officeOf(r) + " to renew " + who(r) + "?"; }
+  if (r.openSlots && r.openSlots.length) return offerSlots(r, "book", "I can book " + (r.kind === "referral" ? "the " + r.title.toLowerCase() + " visit" : "the " + lowerFirst(r.title)) + ". ");
+  if (reminders.has(id)) return "";
+  script.offer = { kind: "remind", id };
+  return "Want me to set a reminder for " + who(r).replace(/^your /, "the ") + "?";
+}
+
+/* actions: say it is done, and hand the app the step to carry out */
+function doRide(r, pickup) {
+  script.last = r.id;
+  if (!r.driveMinutes || r.cancelled || r.status === "done" || !(pickup || (r.date && r.time))) return "I can't order a ride for that one. " + r.place + " can help at " + r.phone + ".";
+  let out = "Done. Your Uber to " + r.place + " is ordered. Pickup is " + (pickup || F.long.format(r.date) + " at " + pickupTime(r)) + " from home, about " + fare(r) +
+    " on your " + CARD + ". The driver's name and car will come by text 10 minutes before.";
+  const first = stillToDo(r)[0];
+  if (first && !reminders.has(first.id)) { script.offer = { kind: "remind", id: first.id }; out += " One more thing: " + who(first) + " still needs to be done before that visit. Want me to set a reminder?"; }
+  return out + DO(pickup ? { type: "ride", id: r.id, pickup } : { type: "ride", id: r.id });
+}
+function doMove(r, s) {
+  script.last = r.id;
+  let out = "Done. " + capFirst(who(r)) + " is now " + slotWhen(s) + ".";
+  if (r.ride && !r.ride.custom) out += " Your Uber moves with it.";
+  else if (r.driveMinutes && !r.ride) { script.offer = { kind: "ride", id: r.id }; out += " Do you need a ride that day?"; }
+  return out + DO({ type: "reschedule", id: r.id, slot: s.slot });
+}
+function doBook(r, s) {
+  script.last = r.id;
+  let out;
+  if (r.kind === "referral") {
+    const x = byId["img-2"];
+    out = "Booked. Your first visit with " + r.to + " is " + slotWhen(s) + " at " + r.place + ".";
+    if (x && x.status === "todo") {
+      out += " They want the right knee X-ray done first. It's a walk-in at " + x.place + ".";
+      if (!reminders.has(x.id)) { script.offer = { kind: "remind", id: x.id }; out += " Want me to set a reminder for it?"; }
+    }
+  } else {
+    out = "Booked. " + capFirst(who(r)) + " is " + slotWhen(s) + " at " + r.place + "." + (hasPrep(r) ? " One thing to remember: " + lowerFirst(r.prep) : "");
+    if (r.driveMinutes) { script.offer = { kind: "ride", id: r.id }; out += " Do you need a ride there?"; }
+  }
+  return out + DO({ type: "book", id: r.id, slot: s.slot });
+}
+function doCancel(r) {
+  script.last = r.id;
+  return "Done. " + capFirst(who(r)) + " on " + slotWhen(r) + " is cancelled." + (r.ride ? " I cancelled the Uber too." : "") +
+    " If you need to rebook, the office is at " + r.phone + "." + DO({ type: "cancel", id: r.id });
+}
+function doPay(ids, method) {
+  const list = ids.map((id) => byId[id]).filter((b) => b && (b.status === "due" || b.status === "pastdue"));
+  if (!list.length) return "That's already taken care of. Nothing is due on it.";
+  const total = list.reduce((s, b) => s + b.youOwe, 0);
+  if (method === "hsa" && INSURANCE.hsaBalance < total) {
+    script.offer = { kind: "pay", ids, method: "card" };
+    return "Your HSA card has " + usd(INSURANCE.hsaBalance) + ", which isn't enough. Shall I use your " + CARD + " instead?";
+  }
+  script.last = list[0].id;
+  let out = "Paid. " + usd(total) + " went to " + listOf([...new Set(list.map((b) => b.place))]) + " from your " + (method === "hsa" ? "HSA card" : CARD) + "." +
+    (method === "hsa" ? " That leaves " + usd(INSURANCE.hsaBalance - total) + " on the HSA card." : "");
+  const rest = openBills().filter((b) => !list.includes(b));
+  if (rest.length) {
+    script.offer = { kind: "pay", ids: [rest[0].id], method };
+    out += " You also have " + usd(rest[0].youOwe) + " due to " + rest[0].place + " " + rel(rest[0].due) + ". Want me to pay that too?";
+  }
+  return out + list.map((b) => DO({ type: "pay", id: b.id, method })).join("");
+}
+function doRenew(m) {
+  script.last = m.id;
+  return "Sent. " + officeOf(m) + " has the renewal request for " + who(m) + ", and " + pharmacyName() + " usually has it ready within 2 business days." + DO({ type: "renew", id: m.id });
+}
+function doRefill(m) {
+  script.last = m.id;
+  return "Done. " + capFirst(who(m)) + " refill is ordered at " + pharmacyName() + " and will be ready tomorrow after 2 PM." + DO({ type: "refill", id: m.id });
+}
+function doRemind(r) {
+  script.last = r.id;
+  if (reminders.has(r.id)) return "You already have a reminder set for " + who(r) + ".";
+  return "Done. I've set a reminder for " + who(r) + "." + DO({ type: "remind", id: r.id });
+}
+function doMessage(to, text) {
+  return "Sent. " + to + " has your message. They usually reply within one business day." + DO({ type: "message", to, text });
+}
+const asNote = (input) => "From Dana Whitfield: " + capFirst(input.trim().replace(/[\[\]{}]/g, "")).slice(0, 300);
+
+/* what it says about one record */
+function apptTalk(r) {
+  script.last = r.id;
+  if (r.cancelled) return capFirst(who(r)) + " is cancelled. To rebook, call " + r.place + " at " + r.phone + "." + SHOW(r.id);
+  const todo = stillToDo(r);
+  let s = capFirst(who(r)) + " is " + slotWhen(r) + (r.format === "Video visit" ? ", by video." : " at " + r.place + ".");
+  if (todo.length) s += " Before then you still need " + listOf(todo.map((x) => who(x))) + ".";
+  else if (r.bring) s += " Bring " + lowerFirst(r.bring) + ".";
+  if (r.ride) s += " Your Uber picks you up at " + (r.ride.custom || pickupTime(r)) + ".";
+  else if (r.driveMinutes) { script.offer = { kind: "ride", id: r.id }; s += " Do you need a ride there?"; }
+  return s + SHOW(r.id, todo.map((x) => x.id));
+}
+function prepTalk(r) {
+  script.last = r.id;
+  const todo = stillToDo(r);
+  let s = "For " + who(r) + " on " + slotWhen(r) + ": ";
+  if (todo.length) {
+    s += "you still need " + listOf(todo.map((x) => who(x))) + ". " + (todo[0].hours ? todo[0].hours.split(".")[0] + " at " + todo[0].place + ". " : "") + (hasPrep(todo[0]) ? todo[0].prep + " " : "");
+  } else if (hasPrep(r)) s += lowerFirst(r.prep) + " ";
+  else s += "nothing to do ahead of time. ";
+  if (r.bring) s += "Bring " + lowerFirst(r.bring) + ".";
+  if (todo.length && !reminders.has(todo[0].id)) { script.offer = { kind: "remind", id: todo[0].id }; s += " Want me to set a reminder for " + who(todo[0]).replace(/^your /, "the ") + "?"; }
+  else if (r.driveMinutes && !r.ride) { script.offer = { kind: "ride", id: r.id }; s += " Do you need a ride there?"; }
+  return s + SHOW(r.id, todo.map((x) => x.id));
+}
+function testTalk(r) {
+  script.last = r.id;
+  const name = capFirst(who(r));
+  if (r.status === "done") return name + " is done" + (r.doneOn ? ". You had it on " + F.long.format(r.doneOn) : "") + "." + SHOW(r.id);
+  if (r.status === "scheduled") {
+    let s = name + " is " + slotWhen(r) + " at " + r.place + "." + (hasPrep(r) ? " " + r.prep : "");
+    if (r.ride) s += " Your Uber picks you up at " + (r.ride.custom || pickupTime(r)) + ".";
+    else if (r.driveMinutes) { script.offer = { kind: "ride", id: r.id }; s += " Do you need a ride there?"; }
+    return s + SHOW(r.id);
+  }
+  if (r.openSlots && r.openSlots.length) {
+    return offerSlots(r, "book", name + " is " + (r.status === "overdue" ? "overdue" : "not booked yet") + (r.lastDone ? ". Your last one was in " + r.lastDone : "") + ". " +
+      (r.coverage ? r.coverage + " " : "") + "I can book it at " + r.place + ". ") + SHOW(r.id);
+  }
+  let s = name + " is still to do. " + (r.hours ? r.hours + " " : "") + "It's at " + r.place + ", " + r.address + "." + (hasPrep(r) ? " " + r.prep : "");
+  if (r.neededForText) s += /^Your /.test(r.neededForText) ? " It's needed for " + lowerFirst(r.neededForText) + "." : " " + r.neededForText + ".";
+  if (!reminders.has(r.id)) { script.offer = { kind: "remind", id: r.id }; s += " Want me to set a reminder?"; }
+  return s + SHOW(r.id);
+}
+function referralTalk(r) {
+  script.last = r.id;
+  const ap = r.appointment && byId[r.appointment];
+  if (r.status === "booked") return capFirst(who(r)) + " is approved, and your first visit with " + r.to + " is " + (ap && !ap.cancelled ? "booked for " + slotWhen(ap) : "on the books") + ". Nothing else to do." + SHOW(r.id, ap ? ap.id : []);
+  if (r.status === "pending") return capFirst(who(r)) + " is still with Larkspur for review. That usually takes " + r.typicalWait + ", and it went in on " + F.long.format(r.submitted) + ". Nothing to do yet." + SHOW(r.id);
+  return offerSlots(r, "book", capFirst(who(r)) + " is approved and good until " + F.long.format(r.expires).replace(/^\w+, /, "") + ", but the first visit isn't booked yet. I can book it with " + r.to + ". ") + SHOW(r.id);
+}
+function billTalk(b, spoken) {
+  script.last = b.id;
+  if (b.status === "paid") return "That one is paid. " + usd(b.youOwe) + " went to " + b.place + " on " + F.long.format(b.paidOn) + " with your " + b.paidWith + "." + SHOW(b.id);
+  if (b.status === "processing") return "The " + b.place + " bill is still with Larkspur, so nothing is due yet. The estimate is about " + usd(b.estimatedYouOwe) + "." + SHOW(b.id);
+  const detail = spoken ? "" : "It's for " + lowerFirst(b.title) + " on " + F.long.format(b.serviceDate) + ". Of the " + usd(b.billed) + " billed, your plan took off " + usd(b.planDiscount) + " and paid " + usd(b.insurancePaid) + "." + (b.note ? " " + b.note : "") + " ";
+  return offerPay([b], detail) + SHOW(b.id);
+}
+function medTalk(m, direct) {
+  script.last = m.id;
+  const name = m.title.split(" ")[0];
+  if (m.refillsLeft === 0) {
+    if (m.renewalRequested) return "I've already asked " + officeOf(m) + " to renew " + who(m) + ". " + pharmacyName() + " usually has it within 2 business days." + SHOW(m.id);
+    script.offer = { kind: "renew", id: m.id };
+    return name + " runs out " + rel(m.runsOut) + " and has no refills left, so " + m.prescriber.replace(/^(Dr\.) \S+ /, "$1 ") + " has to renew it. Want me to send the request to " + officeOf(m) + " now?" + SHOW(m.id);
+  }
+  if (m.refillOrdered) return capFirst(who(m)) + " refill is already ordered. It will be ready tomorrow after 2 PM at " + pharmacyName() + "." + SHOW(m.id);
+  if (direct) return doRefill(m);
+  script.offer = { kind: "refill", id: m.id };
+  return "You take " + lowerFirst(m.title) + " for " + m.forWhat.toLowerCase() + ", " + lowerFirst(m.howToTake) + ". You have " + m.refillsLeft + " refills left" +
+    (m.nextRefill ? ", and the next one is due " + rel(m.nextRefill) : "") + ". Want me to order it now?" + SHOW(m.id);
+}
+function describe(r, spoken) {
+  return r.kind === "appointment" ? apptTalk(r) : r.kind === "test" ? testTalk(r) : r.kind === "referral" ? referralTalk(r) : r.kind === "bill" ? billTalk(r, spoken) : medTalk(r, false);
+}
+function billNamed(t, openOnly) {
+  const pool = R.filter((r) => r.kind === "bill" && (!openOnly || r.status === "due" || r.status === "pastdue"));
+  const pick = (re) => pool.find((b) => re.test((b.title + " " + b.place).toLowerCase())) || null;
+  if (/urgent/.test(t)) return pick(/urgent/);
+  if (/\blabs?\b|corvale|past.?due|overdue|\blate\b/.test(t)) return pool.find((b) => b.status === "pastdue") || pick(/lab/);
+  if (/yearly|check.?up/.test(t)) return pick(/yearly/);
+  if (/for office visit\s*\.?$/.test(t)) return pool.find((b) => b.title === "Office visit") || pick(/office visit/);
+  if (/office|pinemoor/.test(t)) return pool.find((b) => /Family/.test(b.place) && b.status === "due") || pick(/office visit/);
+  if (/\b(it|that|this)\b/.test(t)) return lastIf((x) => pool.includes(x));
+  return null;
+}
+function pickupWords(raw) {
+  const s = raw.trim().replace(/^(um+|uh+|how about|let'?s say|let'?s do|maybe|make it|pick me up|i'd say|i would say)[, ]+/i, "").replace(/[.!?]+$/, "");
+  return /\d|today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|noon|morning|afternoon/i.test(s) ? capFirst(s).slice(0, 60) : null;
+}
+
+/* the patient answered an offer */
+function settleOffer(o, t, raw) {
+  const r = o.id ? byId[o.id] : null, no = NO.test(t), yes = !no && YES.test(t);
+  switch (o.kind) {
+    case "pickup": { const when = pickupWords(raw); return when && !no ? doRide(r, when) : no ? "Okay, no ride for now." : null; }
+    case "ride": return yes ? doRide(r) : no ? (o.orMove && r.openSlots && r.openSlots.length && r.date ? offerSlots(r, "reschedule", "No problem. Would you rather move it to another day? ") : "Okay, no ride. Tell me if that changes.") : null;
+    case "reschedule": case "book": {
+      if (no) return o.kind === "book" ? "Okay, I'll leave it for now." : "Okay, it stays where it is.";
+      const s = pickSlot(o, t);
+      if (s) return o.kind === "book" ? doBook(r, s) : doMove(r, s);
+      if (!/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|tomorrow|today|morning|afternoon|neither|either|\d{1,2}(st|nd|rd|th)?)\b/.test(t)) return null;
+      script.offer = o;
+      return "I don't have that one. " + (o.times.length > 1 ? "The openings are " + slotWhen(o.times[0]) + ", or " + slotWhen(o.times[1]) + ". Which would you like?" : "The only opening is " + slotWhen(o.times[0]) + ". Shall I take it?");
+    }
+    case "cancel": return yes ? doCancel(r) : no ? "Okay, it stays on your calendar." : null;
+    case "pay": {
+      const m = /\bhsa\b|h s a|health savings/.test(t) ? "hsa" : /visa|credit|debit|4417|\bcard\b/.test(t) ? "card" : yes ? o.method : null;
+      return m && !no ? doPay(o.ids, m) : no ? "Okay, I'll leave that bill for now." : null;
+    }
+    case "renew": return yes ? doRenew(r) : no ? "Okay. Tell me when you want it sent." : null;
+    case "refill": return yes ? doRefill(r) : no ? "Okay, no refill for now." : null;
+    case "remind": return yes ? doRemind(r) : no ? "Okay, no reminder." : null;
+    case "message": return yes ? doMessage(o.to, o.text) : no ? "Okay, I won't send anything." : null;
+  }
+  return null;
+}
+
+function scripted(input, spoken) {
+  const t = input.toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9'$:.\- ]/g, " ").replace(/\s+/g, " ").trim();
+  const has = (re) => re.test(t);
+
+  if (has(/chest pain|can'?t breathe|trouble breathing|short(ness)? of breath|\bstroke\b|pass(ing|ed) out|heavy bleeding|bleeding (a lot|badly)|overdose|suicid|kill myself|hurt myself/)) {
+    script.offer = null;
+    return "That could be an emergency. Please call 911 right now, or have someone near you call. This isn't something I can handle from here.";
+  }
+
+  const o = script.offer; script.offer = null;
+  if (o) { const a = settleOffer(o, t, input); if (a) return a; }
+
+  if (has(/^(hi|hello|hey|good (morning|afternoon|evening))( there| dana)?$/)) return "Hi Dana. What can I do for you?";
+  if (has(/^(ok |okay |great |perfect )?(thanks|thank you)( so much| a lot| very much)?$/)) return "You're welcome. Anything else I can take care of?";
+  if (has(/^(bye|goodbye|that's all|that's it|nothing else|no that's all|i'm all set|all set)\b/)) return "Take care, Dana. I'm here whenever you need me.";
+  if (has(/^(no|nope|nah)$/)) return "Okay. I'm here if you need anything.";
+  if (has(/^(yes|yeah|yep|sure|ok|okay)$/)) return "Sure. What would you like me to do?";
+  if (has(/what can you (do|help)|who are you|what are you|how does this work|^help( me)?$/)) {
+    return "I look after the practical side of your care. I can order a ride to a visit, move or cancel appointments, book tests, pay bills, renew or refill prescriptions, message an office and set reminders. Just tell me what's going on.";
+  }
+
+  /* getting there */
+  if (has(/\b(rides?|uber|lyft|taxi|cab|driver|transportation)\b|pick me up|drive me|no way to get|way to get there|how (do|will|am) i (get|going to get) there/)) {
+    const needsRide = (x) => x.driveMinutes && !x.cancelled && x.status !== "done";
+    const trouble = has(/fell through|fall through|disappear|bail|backed out|flaked|can'?t|cannot|won'?t|not (going to|gonna)|no longer|isn'?t coming|cancel+ed|broke|in the shop|lost my|don'?t have|no ride|without a ride|have no|no way/);
+    if (has(/\bcancel\b/) && !trouble) {
+      const r = named(t, (x) => x.ride) || lastIf((x) => x.ride) || soonest((x) => x.ride) || R.find((x) => x.ride);
+      if (!r) return "I don't see an Uber on order right now.";
+      script.last = r.id;
+      return "Done. I cancelled the Uber to " + r.place + ". There's no fee." + DO({ type: "cancel_ride", id: r.id });
+    }
+    const said = named(t, needsRide), other = said ? null : named(t, (x) => x.kind === "appointment" || x.kind === "test");
+    if (other) {                                      // they named a visit that can't take a ride
+      script.last = other.id;
+      return capFirst(who(other)) + (other.cancelled ? " is cancelled" : other.status === "done" ? " is already done" : " is a video visit") + ", so there's no ride to order for it.";
+    }
+    const r = said || lastIf((x) => needsRide(x) && !x.ride) || soonest((x) => needsRide(x) && !x.ride && x.kind === "appointment") || soonest(needsRide);
+    if (!r) return "I don't see a visit coming up that needs a ride.";
+    if (said && !trouble && r.date && !r.ride && has(/\b(order|book|get|call|schedule|send|request|arrange)\b/)) return doRide(r);
+    return offerRide(r, trouble ? "I'm sorry about your ride. " : "");
+  }
+
+  if (has(/running late|be late|going to be late|gonna be late|stuck in traffic|late for/)) {
+    const r = named(t, (x) => x.kind === "appointment" && !x.cancelled) || visits()[0];
+    if (r) {
+      script.last = r.id;
+      script.offer = { kind: "message", to: officeOf(r), text: "Dana Whitfield is running late for her " + r.time + " visit on " + F.long.format(r.date) + " and is on her way." };
+      return "Want me to let " + officeOf(r) + " know you're running late for your " + r.time + " visit?";
+    }
+  }
+
+  if (has(/reschedul|postpone|push (it|that|my|the)|move (it|that|my|the)|different (day|time|date)|another (day|time|date)|change (it|the|my) (appointment|visit|time|date|day)|can'?t make|cannot make|can'?t go|won'?t (be able to )?(make|go)|not (going to|gonna) (be able to )?(make|go)|something came up|have a conflict|need to move/)) {
+    const movable = (x) => x.date && !x.cancelled && x.status !== "done" && (x.kind === "appointment" || x.kind === "test");
+    const r = named(t, movable) || lastIf(movable) || visits()[0];
+    if (!r) return "I don't see a visit to move.";
+    return offerSlots(r, "reschedule", "I can move " + who(r) + ". Right now it's " + slotWhen(r) + ". ");
+  }
+
+  if (has(/\bcancel\b/)) {
+    const live1 = (x) => x.kind === "appointment" && !x.cancelled;
+    const r = named(t, live1) || lastIf(live1);
+    if (!r) return "Which visit would you like to cancel?" + SHOW(visits().map((x) => x.id));
+    script.last = r.id; script.offer = { kind: "cancel", id: r.id };
+    return "Do you want me to cancel " + who(r) + " on " + slotWhen(r) + "? I can also move it to another day if that's easier.";
+  }
+
+  if (has(/\b(did|done|finished|completed|already (had|got|did)|went in)\b/) && !has(/\b(what|which|when|where|how|should|need to|have to|do i|can i|is it|is my|are my)\b/)) {
+    const r = named(t, (x) => x.kind === "test" && x.status !== "done");
+    if (r) { script.last = r.id; return "Good to hear. I've marked " + who(r) + " as done. Results are usually back in one to two business days." + DO({ type: "done", id: r.id }); }
+  }
+
+  if (has(/\bpay(ing)?\b|settle|take care of (the|my|that|those|both) bills?/)) {
+    const method = has(/\bhsa\b|h s a|health savings/) ? "hsa" : has(/visa|credit|debit|4417|\bcard\b/) ? "card" : null;
+    const open = openBills();
+    if (has(/urgent/)) return billTalk(byId["bill-3"], spoken);
+    if (!open.length) return "Nothing is due right now, so there's nothing to pay.";
+    const list = has(/\b(all|both|everything)\b/) ? open : [billNamed(t, true) || open[0]];
+    return method ? doPay(list.map((b) => b.id), method) : offerPay(list, "");
+  }
+
+  if (has(/\bremind/)) {
+    const r = named(t) || lastIf(() => true) || byId[(attention()[0] || {}).id];
+    return r ? doRemind(r) : "What would you like a reminder for?";
+  }
+
+  if (has(/\b(book|schedul\w*|set up|make|get)\b/) && has(/book|schedul|appointment|set up/)) {
+    const r = named(t, (x) => (x.kind === "test" && (x.status === "todo" || x.status === "overdue")) || (x.kind === "referral" && x.status === "call"));
+    if (r) return r.kind === "referral" ? referralTalk(r) : testTalk(r);
+  }
+
+  if (has(/refill|renew|prescription|medicine|medication|\bmeds?\b|\bpills?\b|pharmacy|lisinopril|metformin|atorvastatin|statin|running (low|out)|almost out|ran out|run out/)) {
+    const meds = R.filter((x) => x.kind === "medication");
+    let m = named(t, (x) => x.kind === "medication");
+    if (!m && has(/running (low|out)|almost out|ran out|run out|out of|renew/)) m = meds.find((x) => x.refillsLeft === 0) || null;
+    if (!m) m = lastIf((x) => x.kind === "medication" && has(/\b(it|that|refill)\b/));
+    if (m) return medTalk(m, has(/\b(refill|renew|reorder|order)\b/) && !has(/\b(tell me|about|how many|when|what|which|do i have|any)\b/));
+    if (has(/pharmacy/)) return "Your pharmacy is " + PATIENT.pharmacy.replace(", ", ", phone ") + ".";
+    const out = meds.find((x) => x.refillsLeft === 0 && !x.renewalRequested);
+    let s = "You take " + COUNT[meds.length].toLowerCase() + " medications:\n" + meds.map((x) => "- " + x.title + " for " + x.forWhat.toLowerCase() + ", " + (x.refillsLeft ? x.refillsLeft + " refills left" : x.renewalRequested ? "renewal requested" : "no refills left")).join("\n");
+    if (out) { script.offer = { kind: "renew", id: out.id }; script.last = out.id; s += "\n" + out.title.split(" ")[0] + " runs out " + rel(out.runsOut) + ". Want me to ask " + officeOf(out) + " to renew it?"; }
+    return s + SHOW(out ? out.id : [], meds.map((x) => x.id));
+  }
+
+  if (has(/before (my|the|that) (visit|appointment)|prepare|\bprep\b|(do|should) i bring|get ready|need to do (for|before)|ready for/)) {
+    const r = named(t, (x) => x.kind === "appointment" && !x.cancelled) || visits()[0];
+    if (r) return prepTalk(r);
+  }
+
+  if (has(/\bbills?\b|\bowe\b|balance|past.?due|invoice|statement|how much do i|billing/)) {
+    const b = billNamed(t, false);
+    if (b && !has(/\b(all|bills|everything|total)\b|do i owe/)) return billTalk(b, spoken);
+    const open = openBills(), wait = bills("processing");
+    if (!open.length) return "You're all paid up. Nothing is due right now." + (wait.length ? " One claim from " + wait[0].place + " is still with insurance." : "") + SHOW(wait.map((x) => x.id));
+    return "You owe " + usd(dueNow()) + " right now:\n" + open.map((x) => "- " + usd(x.youOwe) + " to " + x.place + ", " + (x.status === "pastdue" ? "past due since " + F.short.format(x.due) : "due " + rel(x.due))).join("\n") +
+      (wait.length ? "\n- About " + usd(wait[0].estimatedYouOwe) + " from " + wait[0].place + " is still with insurance, so nothing is due on it yet" : "") +
+      "\n" + offerPay([open[0]], "", true) + SHOW(open.map((x) => x.id), wait.map((x) => x.id));
+  }
+
+  if (has(/referr|specialist|orthop|\bvoss\b|knee doctor|physical therap|authoriz/)) {
+    const refs = R.filter((x) => x.kind === "referral");
+    const r = has(/orthop|\bvoss\b|knee/) ? byId["ref-2"] : has(/cardiolog|heart/) ? byId["ref-1"] : has(/physical|physio/) ? byId["ref-3"] : null;
+    if (r) return referralTalk(r);
+    const open = refs.find((x) => x.status === "call");
+    return "You have " + COUNT[refs.length].toLowerCase() + " referrals:\n" + refs.map((x) => "- " + x.title + " with " + x.to + ": " + lowerFirst(statusOf(x)[0])).join("\n") +
+      (open ? "\n" + offerSlots(open, "book", "I can book the " + open.title.toLowerCase() + " visit. ") : "") + SHOW(open ? open.id : [], refs.map((x) => x.id));
+  }
+
+  if (has(/\btests?\b|\blabs?\b|blood ?(work|test|draw)|x.?ray|echo|mammo|screening|imaging|urine|flu shot|vaccine|\bscan\b/)) {
+    const r = named(t, (x) => x.kind === "test");
+    if (r) return testTalk(r);
+    const todo = R.filter((x) => x.kind === "test" && (x.status === "todo" || x.status === "overdue")), set = R.filter((x) => x.kind === "test" && x.status === "scheduled");
+    if (!todo.length && !set.length) return "All of your tests are done. Nothing is waiting.";
+    const first = todo.find((x) => x.openSlots && x.openSlots.length) || todo[0];
+    return (todo.length ? COUNT[todo.length] + (todo.length === 1 ? " test is" : " tests are") + " still to do:\n" + todo.map((x) => "- " + x.title + ": " + (x.status === "overdue" ? "overdue, by appointment at " : "walk in at ") + x.place).join("\n") : "Nothing is waiting to be done.") +
+      set.map((x) => "\n- " + x.title + ": booked for " + slotWhen(x)).join("") + (first ? "\n" + fixOffer(first.id) : "") + SHOW(todo.map((x) => x.id), set.map((x) => x.id));
+  }
+
+  if (has(/insurance|deductible|out.of.pocket|coverage|covered|member (id|number)|co-?pay|\bhsa\b|larkspur/)) {
+    const I = INSURANCE;
+    if (has(/co-?pay/)) return "Your copay is " + usd(I.primaryCareCopay) + " for primary care and " + usd(I.specialistCopay) + " for a specialist.";
+    if (has(/\bhsa\b/)) return "Your HSA card has " + usd(I.hsaBalance) + " on it.";
+    if (has(/member (id|number)/)) return "Your member ID is " + I.memberId + " with " + I.plan + ". Member services is at " + I.memberServices + ".";
+    return "You're on " + I.plan + ". You've met " + usd(I.deductibleMet) + " of your " + usd(I.deductible) + " deductible, so " + usd(I.deductible - I.deductibleMet) + " to go. You've spent " +
+      usd(I.outOfPocketSoFar) + " toward the " + usd(I.outOfPocketMax) + " out-of-pocket limit, and your HSA card has " + usd(I.hsaBalance) + ".";
+  }
+
+  if (has(/appointment|\bvisits?\b|schedule|calendar|coming up|upcoming|what'?s next|when (is|am|do|are)|see (the|my) doctor/)) {
+    const r = named(t, (x) => x.kind === "appointment" || (x.kind === "test" && x.date));
+    if (r) return describe(r, spoken);
+    const up = visits(), top = up.slice(0, spoken ? 3 : 5);
+    if (!up.length) return "You have no visits on the calendar right now.";
+    const todo = stillToDo(up[0]);
+    let s = (top.length < up.length ? "Your next " + COUNT[top.length].toLowerCase() + " visits:" : up.length === 1 ? "You have one visit coming up:" : "You have " + COUNT[up.length].toLowerCase() + " visits coming up:") + "\n" +
+      top.map((x) => "- " + slotWhen(x) + ": " + x.with.replace(/,.*$/, "") + ", " + lowerFirst(x.title)).join("\n");
+    script.last = up[0].id;
+    if (todo.length && !reminders.has(todo[0].id)) { script.offer = { kind: "remind", id: todo[0].id }; s += "\n" + capFirst(who(todo[0])) + " still needs to be done before the first one. Want me to set a reminder?"; }
+    return s + SHOW(top.map((x) => x.id));
+  }
+
+  if (has(/phone|number|\bcall\b|address|where (is|do|are|'s)|located|location|directions|hours|\bopen\b/)) {
+    const r = named(t) || lastIf(() => true);
+    if (r && r.kind === "medication") return "Your pharmacy is " + PATIENT.pharmacy.replace(", ", ", phone ") + ".";
+    if (r) { script.last = r.id; return r.place + (r.address ? " is at " + r.address + ". The number is " : ". The number is ") + (r.phone || r.billingPhone) + "." + (r.hours ? " " + r.hours : "") + SHOW(r.id); }
+    return "Dr. Rao's office at Pinemoor Family Medicine is 555-0142. " + pharmacyName() + " is 555-0119. Larkspur member services is " + INSURANCE.memberServices + ".";
+  }
+
+  if (has(/attention|to.?do|need to do|should i (do|take care)|what do i need|priorit|urgent|overdue|catch me up|what'?s going on|anything else|summar|overview|on my plate|pending|what'?s (new|up)|take care of/)) {
+    const a = attention();
+    if (!a.length) return "You're in good shape. Nothing needs your attention right now.";
+    const top = a.slice(0, spoken ? 3 : 5);
+    let fix = "";
+    for (const x of top) { fix = fixOffer(x.id); if (fix) break; }
+    return (a.length === 1 ? "One thing needs your attention:" : COUNT[a.length] + " things need your attention." + (top.length < a.length ? " The top " + COUNT[top.length].toLowerCase() + ":" : "")) + "\n" +
+      top.map((x) => "- " + x.title + ". " + x.why).join("\n") + (fix ? "\n" + fix : "") + SHOW(top.map((x) => x.id));
+  }
+
+  if (has(/\b(message|text|email)\b|\btell (dr|doctor|the|her|him|them)\b|let (her|him|them|the office|dr|doctor) .*know|send (a|them|her|him)\b|ask (dr|doctor|the office|her|him|them)\b/)) {
+    const r = named(t) || lastIf(() => true) || byId["apt-1"];
+    return doMessage(officeOf(r), asNote(input));
+  }
+
+  if (has(/\bpain|\bhurts?\b|\bache|dizzy|fever|symptom|side effect|nausea|swollen|swelling|\brash\b|should i (take|stop)|\bdos(e|age)\b|is it (normal|safe)|worried about my/)) {
+    script.offer = { kind: "message", to: "Dr. Rao's office", text: asNote(input) };
+    return "I'm not able to give medical advice, but Dr. Rao's office can help at 555-0142. If it feels like an emergency, call 911. Would you like me to send the office a message with what you just told me?";
+  }
+
+  const r = named(t);
+  if (r) return describe(r, spoken);
+  if (o) {
+    script.offer = o;
+    return "Sorry, I didn't catch that. " + (o.times ? (o.times.length > 1 ? "Would you like " + slotWhen(o.times[0]) + ", or " + slotWhen(o.times[1]) + "?" : "Shall I take " + slotWhen(o.times[0]) + "?")
+      : o.kind === "pickup" ? "What day and time should the Uber pick you up?" : "Was that a yes or a no?");
+  }
+  return "I didn't catch what you need there. I can help with rides, appointments, tests, referrals, bills and refills. For example, say \"my ride fell through\" or \"what do I owe?\"";
+}
+const beat = (ms, signal) => new Promise((ok, fail) => {
+  const timer = setTimeout(ok, ms);
+  if (signal) signal.addEventListener("abort", () => { clearTimeout(timer); fail({ code: "cancelled" }); }, { once: true });
+});
+
+/* ---------- Claude, and the two voices ---------- */
+const use = (name) => (window.claude && typeof window.claude.use === "function")
+  ? Promise.resolve(window.claude.use(name)).catch(() => null) : Promise.resolve(null);
+const samplePromise = use("sample");
+const ttsPromise = use("tts");
+const dictationPromise = use("dictation");
+
+let tts = null, dict = null, platformSound = false, platformSoundOn = false, voiceOn = false;
+const voiceBtn = $("#voice"), speakingBar = $("#speaking");
+const forSpeech = (text) => text.replace(/^- /gm, "").replace(/\n+/g, ". ").replace(/([.!?:])\s*\./g, "$1").replace(/\s+/g, " ").trim();
+
+/* The browser's own voice. It is the only one that can talk while the microphone stays open. */
+const canBrowserSpeak = () => "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function";
+const mouth = {
+  voice: null, pending: 0, keep: [], broken: false, onDrain: null, said: "", endAt: 0, tick: null,
+  pick() {
+    try {
+      const vs = speechSynthesis.getVoices().filter((v) => /^en[-_]US/i.test(v.lang));
+      for (const want of ["Ava", "Samantha", "Google US English", "Microsoft Aria", "Microsoft Jenny"]) {
+        const v = vs.find((x) => x.name.includes(want)); if (v) { this.voice = v; return; }
+      }
+      this.voice = vs.find((v) => v.default) || vs[0] || null;
+    } catch {}
+  },
+  ok() { return canBrowserSpeak() && !this.broken; },
+  prime() { if (!this.ok()) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch {} },
+  say(text) {
+    if (!this.ok() || !text) return false;
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      if (this.voice) u.voice = this.voice;
+      u.lang = "en-US"; u.rate = 1.04;
+      let over = false;
+      const done = (ev) => {
+        if (over) return; over = true;
+        this.pending--; this.keep = this.keep.filter((x) => x !== u);
+        if (ev && ev.type === "error" && (ev.error === "not-allowed" || ev.error === "synthesis-unavailable" || ev.error === "audio-hardware")) this.broken = true;
+        if (this.pending <= 0) { this.pending = 0; this.endAt = Date.now(); speakingBar.hidden = true; const f = this.onDrain; this.onDrain = null; if (f) f(); }
+      };
+      u.onend = done; u.onerror = done; u._done = done;
+      this.pending++; this.keep.push(u); this.said = (this.said + " " + text).slice(-1200);
+      speechSynthesis.speak(u);
+      this.watch();
+      return true;
+    } catch { this.broken = true; return false; }
+  },
+  watch() {
+    if (this.tick) return;
+    let idle = 0;
+    this.tick = setInterval(() => {
+      if (this.pending <= 0) { clearInterval(this.tick); this.tick = null; return; }
+      if (speechSynthesis.speaking || speechSynthesis.pending) { idle = 0; return; }
+      if (++idle >= 4) for (const u of this.keep.slice()) u._done();
+    }, 400);
+  },
+  hush() {
+    if (!canBrowserSpeak()) return;
+    try { speechSynthesis.cancel(); } catch {}
+    for (const u of this.keep.slice()) u._done();
+  }
+};
+if (canBrowserSpeak()) { mouth.pick(); try { speechSynthesis.addEventListener("voiceschanged", () => mouth.pick()); } catch {} }
+
+function paintVoice() {
+  voiceBtn.setAttribute("aria-pressed", String(voiceOn));
+  voiceBtn.title = voiceOn ? "Answers are read aloud. Tap to turn off." : "Read typed answers aloud";
+  voiceBtn.setAttribute("aria-label", voiceBtn.title);
+}
+voiceBtn.append(icon("speaker"));
+voiceBtn.addEventListener("click", () => { voiceOn = !voiceOn; paintVoice(); if (voiceOn) mouth.prime(); else stopSpeaking(); });
+$("#stopSpeak").addEventListener("click", stopSpeaking);
+const wantsSpeech = () => (platformSound ? platformSoundOn : voiceOn);
+const canSpeak = () => !!tts || mouth.ok();
+async function speak(text) {                          // typed mode: Claude's voice when there is one
+  const words = forSpeech(text).slice(0, 1900);
+  if (!words) return;
+  if (tts && !(dict && dict.active())) {
+    try { await tts.speak(words); }
+    catch (e) { if (e && (e.code === "not_granted" || e.code === "unavailable")) { tts = null; voiceBtn.hidden = !mouth.ok(); } }
+    return;
+  }
+  if (mouth.say(words)) speakingBar.hidden = false;
+}
+function stopSpeaking() {
+  if (tts) tts.stop().catch(() => {});
+  mouth.hush();
+  speakingBar.hidden = true;
+}
+ttsPromise.then(async (t) => {
+  tts = t;
+  if (t) {
+    t.onState(({ state }) => { if (!live.on) speakingBar.hidden = state === "idle"; });
+    try { platformSound = t.soundButton ? await t.soundButton($("#soundSlot")) : false; } catch { platformSound = false; }
+    if (platformSound && t.onSound) t.onSound(({ on }) => { platformSoundOn = on; });
+  }
+  voiceBtn.hidden = platformSound || !canSpeak();
+  paintVoice();
+});
+
+/* ---------- chat ---------- */
+const log = $("#log"), logScroll = $("#logScroll"), q = $("#q"), sendBtn = $("#send"), micBtn = $("#mic"), hint = $("#hint");
+const typeBar = $("#typeBar"), liveBar = $("#liveBar"), liveState = $("#liveState"), liveHeard = $("#liveHeard"), orb = $("#orb");
+if (STANDALONE) {
+  hint.textContent = "Demo with made-up records. Actions are simulated. Answers here follow a built-in script.";
+  $("#whoLine").textContent = "Demo patient · scripted answers";
+}
+const DEFAULT_HINT = hint.textContent;
+let turns = [];
+let busy = false, ctl = null, chatOff = false;
+
+function scrollDown() { logScroll.scrollTop = logScroll.scrollHeight; }
+function settle(el) {                                // a tall answer starts at its first line, not its last card
+  if (el.offsetHeight > logScroll.clientHeight - 24) logScroll.scrollTop = el.offsetTop - logScroll.offsetTop - 8;
+  else scrollDown();
+}
+function addMsg(who, text, cls) {
+  const bubble = h("div", { class: "bubble" + (cls ? " " + cls : ""), text });
+  const el = h("div", { class: "msg " + who }, bubble);
+  log.append(el); scrollDown();
+  return { el, bubble };
+}
+function paintSend() {
+  sendBtn.replaceChildren(icon(busy ? "stop" : "send"));
+  sendBtn.setAttribute("aria-label", busy ? "Stop" : "Send"); sendBtn.title = busy ? "Stop" : "Send";
+  sendBtn.disabled = chatOff || (!busy && !q.value.trim());
+}
+function setBusy(on) { busy = on; paintSend(); }
+function turnChatOff(why) {
+  chatOff = true; q.disabled = true; q.placeholder = "Chat is off here"; micBtn.hidden = true; $("#chips").hidden = true; paintSend();
+  if (live.on) endLive();
+  hint.textContent = why;
+}
+const PERMANENT = new Set(["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"]);
+const SORRY = {
+  not_granted: "Claude isn't allowed on this page, so I can't answer here. Everything is still listed under My care.",
+  sampling_disabled: "Claude isn't available on this account, so I can't answer here. Everything is still listed under My care.",
+  rate_limited: "I've hit a usage limit for the moment. Give it a minute, then ask again.",
+  session_expired: "You've been signed out of Claude. Sign in again, then ask again.",
+  refused: "I can't help with that one. Ask me about your appointments, tests, referrals, bills or medications.",
+  prompt_too_large: "That was too much for me to take in at once. Try a shorter question."
+};
+
+/* Where a sentence ends, so speech can start before the whole answer has arrived. */
+function sentenceEnd(text) {
+  let last = -1; const re = /[.!?](?=\s)/g; let m;
+  while ((m = re.exec(text))) {
+    if (/\b(Dr|Mr|Mrs|Ms|St|vs|No)$/.test(text.slice(0, m.index))) continue;
+    last = m.index + 1;
+  }
+  return last;
+}
+
+function sentences(text) {
+  const out = []; let from = 0; const re = /[.!?](?=\s)/g; let m;
+  while ((m = re.exec(text))) {
+    if (/\b(Dr|Mr|Mrs|Ms|St|vs|No)$/.test(text.slice(0, m.index))) continue;
+    out.push(text.slice(from, m.index + 1).trim()); from = m.index + 1;
+  }
+  out.push(text.slice(from).trim());
+  return out.filter(Boolean);
+}
+
+async function ask(text) {
+  text = (text || "").trim();
+  if (!text || busy || chatOff) return;
+  const spoken = live.on;
+  showView("chat");
+  if (!spoken) stopSpeaking();
+  const mine = addMsg("user", text);
+  turns.push({ role: "user", content: text });
+  const bot = addMsg("bot", "Thinking…", "pending");
+  setBusy(true);
+  if (spoken) { live.sent = text; live.sentEls = [mine.el, bot.el]; live.gotText = false; live.skip = false; setLive("thinking"); }
+  const sample = await samplePromise;
+  if (!sample && !STANDALONE) {
+    turns.pop();
+    bot.el.classList.add("note"); bot.bubble.classList.remove("pending");
+    bot.bubble.textContent = "I can only answer when this page is open in Claude. Everything is still listed under My care.";
+    setBusy(false); turnChatOff("Chat works when this page is open in Claude.");
+    return;
+  }
+  ctl = new AbortController();
+  let spokenTo = 0;
+  const voice = (clean, final) => {                  // live mode: speak each sentence as it lands
+    if (!spoken || !live.on || live.skip || !mouth.ok()) return;
+    const rest = clean.slice(spokenTo);
+    const end = final ? rest.length : sentenceEnd(rest);
+    if (end <= 0) return;
+    spokenTo += end;
+    const words = forSpeech(rest.slice(0, end));
+    let said = false;
+    for (const part of sentences(words)) said = mouth.say(part) || said;   // one sentence at a time, so no browser cuts a long one short
+    if (said) setLive("speaking");
+  };
+  try {
+    let raw;
+    if (sample) {
+      const res = await sample([{ role: "user", content: buildContext(spoken) }, ...turns.slice(-16)], {
+        cache: false, modelTier: "quick", signal: ctl.signal,
+        onText: ({ text: t }) => {
+          const clean = tidy(t);
+          if (spoken) live.gotText = true;
+          bot.bubble.classList.remove("pending"); bot.bubble.textContent = clean || "…"; scrollDown();
+          voice(clean, false);
+        }
+      });
+      raw = res.text;
+    } else {                                          // away from Claude: the built-in script answers
+      await beat(spoken ? 260 : 420, ctl.signal);
+      raw = scripted(text, spoken);
+      if (spoken) live.gotText = true;
+    }
+    turns.push({ role: "assistant", content: raw });
+    const { clean, show, actions } = parseAnswer(raw);
+    bot.bubble.classList.remove("pending");
+    bot.bubble.textContent = clean || "Done.";
+    const receipts = actions.map(act);
+    const cards = [...receipts.filter(Boolean), ...show.map((id) => card(byId[id], { inChat: true }))];
+    if (cards.length) bot.el.append(h("div", { class: "cards" }, cards));
+    if (receipts.some((r) => !r)) bot.el.append(h("div", { class: "bubble flag", text: "One step didn't go through in the demo. Ask me to try it again." }));
+    if (actions.length) renderCare();
+    if (canSpeak() && !platformSound && !spoken) {
+      bot.el.append(h("button", { class: "say", type: "button", onclick: () => speak(clean) }, icon("speaker"), "Read aloud"));
+    }
+    settle(bot.el);
+    if (spoken) { voice(clean, true); afterLiveAnswer(); }
+    else if (wantsSpeech()) speak(clean);
+  } catch (e) {
+    turns.pop();
+    const code = e && e.code;
+    const kept = e && e.text ? tidy(e.text) : "";
+    bot.bubble.classList.remove("pending");
+    if (code === "cancelled" && live.merging) {      // the patient kept talking: fold it into one question
+      live.merging = false; mine.el.remove(); bot.el.remove();
+    } else if (code === "cancelled") {
+      bot.bubble.textContent = kept || "Stopped.";
+      if (spoken) afterLiveAnswer();
+    } else {
+      bot.el.classList.add("note");
+      bot.bubble.textContent = (kept ? kept + "\n\n" : "") + (SORRY[code] || "Something went wrong on my end. Please ask again.");
+      if (PERMANENT.has(code)) turnChatOff("Chat is off in this view.");
+      else if (spoken) afterLiveAnswer();
+    }
+    scrollDown();
+  } finally {
+    ctl = null; setBusy(false);
+  }
+}
+
+$("#composer").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  if (busy) { if (ctl) ctl.abort(); return; }
+  const v = q.value;
+  q.value = ""; grow(); if (voiceOn) mouth.prime();
+  ask(v);
+});
+function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight + 2, 132) + "px"; paintSend(); }
+q.addEventListener("input", grow);
+q.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && matchMedia("(pointer: fine)").matches) { ev.preventDefault(); $("#composer").requestSubmit(); }
+});
+
+const CHIPS = ["My ride for " + new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(byId["apt-1"].date) + " fell through", "What needs my attention?", "What appointments do I have coming up?",
+  "Can you pay my past-due lab bill?", "I'm almost out of lisinopril", "Book my mammogram", "Where do my referrals stand?"];
+for (const c of CHIPS) $("#chips").append(h("button", { class: "chip", type: "button", text: c, onclick: () => { if (voiceOn) mouth.prime(); ask(c); } }));
+
+/* ---------- live conversation: the mic stays open, answers are spoken, no buttons between turns ---------- */
+const live = { on: false, state: "idle", buf: "", partial: "", timer: null, quietUntil: 0, dirty: false,
+  sent: "", sentEls: null, gotText: false, merging: false, skip: false, watchdog: null, tap: false };
+const SILENCE_MS = 900;
+const silence = () => (dict && dict.own ? 650 : SILENCE_MS);
+const LIVE_LABEL = { starting: "Starting", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
+
+function setLive(state) {
+  live.state = state;
+  clearTimeout(live.watchdog);
+  if (state === "speaking") live.watchdog = setTimeout(() => mouth.hush(), 45000);
+  if (dict && dict.own) {                             // the browser's own ears close while it talks
+    if (state === "speaking") dict.pause();
+    else if (state === "listening") { live.tap = false; dict.resume(); }
+  }
+  paintLive();
+}
+function paintLive() {
+  const tap = live.tap && live.state === "listening";
+  liveBar.className = "live " + live.state;
+  liveState.textContent = tap ? "Tap to talk" : LIVE_LABEL[live.state] || "";
+  orb.setAttribute("aria-label", tap ? "Tap to talk" : "Cut in");
+  paintHeard();
+}
+function paintHeard() {
+  const heard = (live.buf + live.partial).trim();
+  liveHeard.textContent = live.state === "listening" ? (heard || (live.tap ? "Tap the circle, then speak." : "Go ahead, I'm listening."))
+    : live.state === "speaking" ? "Tap the circle to cut in."
+    : live.state === "thinking" ? live.sent : "Allow the microphone if asked.";
+}
+const muted = () => live.state === "speaking" || (live.state === "thinking" && live.gotText) || live.state === "starting" || Date.now() < live.quietUntil;
+const stale = () => live.dirty && Date.now() - mouth.endAt < 4000;   // a phrase that began while it was talking
+function isEcho(text) {                               // the mic hearing the concierge's own voice
+  if (Date.now() - mouth.endAt > 6000) return false;
+  const words = text.toLowerCase().match(/[a-z0-9']{3,}/g) || [];
+  if (words.length < 3) return false;
+  const said = new Set(mouth.said.toLowerCase().match(/[a-z0-9']{3,}/g) || []);
+  return words.filter((w) => said.has(w)).length / words.length >= 0.7;
+}
+function armSend() {
+  clearTimeout(live.timer);
+  live.timer = setTimeout(() => {
+    if (!live.on || live.partial || busy) { if (live.on && busy && live.buf) armSend(); return; }
+    const t = live.buf.replace(/\s+/g, " ").trim(); live.buf = "";
+    if (t) ask(t);
+  }, silence());
+}
+function afterLiveAnswer() {
+  if (!live.on) return;
+  const resume = () => {
+    if (!live.on) return;
+    live.quietUntil = Date.now() + (dict && dict.own ? 0 : 450); live.buf = ""; live.partial = "";
+    if (dict && dict.own) live.dirty = false;
+    setLive("listening");
+  };
+  if (mouth.pending > 0) mouth.onDrain = resume; else resume();
+}
+function startLive() {                                // must run straight from the tap
+  if (!dict || live.on || chatOff || busy) return;
+  const starting = dict.start();
+  live.on = true; live.buf = ""; live.partial = ""; live.dirty = false; live.tap = false; mouth.said = "";
+  if (tts) tts.stop().catch(() => {});
+  mouth.prime();
+  typeBar.hidden = true; liveBar.hidden = false; $("#chips").hidden = true;
+  hint.textContent = "Live conversation. Just talk. Tap End when you're finished.";
+  setLive("starting");
+  starting.then(() => {
+    if (!live.on) return;
+    const a = attention()[0], next = byId["apt-1"];
+    const hello = "Hi Dana, I'm here. " + (a && !next.cancelled ? "Your visit with Dr. Rao is " + F.long.format(next.date) + " at " + next.time + ". " : "") + "What can I do for you?";
+    addMsg("bot", hello);
+    if (mouth.say(hello)) { setLive("speaking"); afterLiveAnswer(); } else setLive("listening");
+  }).catch((e) => {
+    const code = e && e.code;
+    endLive();
+    if (code === "not_granted" || code === "unavailable") { micBtn.hidden = true; hint.textContent = "The microphone is off for this page. You can still type."; }
+    else if (code !== "stopped" && code !== "dismissed") hint.textContent = "The microphone didn't start. Tap the mic to try again.";
+  });
+}
+function endLive(reason) {
+  const was = live.on;
+  live.on = false; live.merging = false;
+  clearTimeout(live.timer); clearTimeout(live.watchdog);
+  mouth.onDrain = null; mouth.hush();
+  if (was && dict && dict.active()) dict.stop().catch(() => {});
+  liveBar.hidden = true; typeBar.hidden = false; $("#chips").hidden = chatOff;
+  live.state = "idle";
+  hint.textContent = reason === "hidden" ? "Paused because the page was hidden. Tap the mic to pick up again."
+    : reason === "time_limit" ? "The conversation timed out. Tap the mic to start again."
+    : reason === "network" ? "Listening can't reach its speech service on this connection. You can still type."
+    : reason === "blocked" ? "The microphone is blocked for this page. Allow it in the browser's settings, or type."
+    : reason === "no_mic" ? "No microphone was found. You can still type."
+    : reason === "unavailable" ? "Listening isn't available in this browser. You can still type." : DEFAULT_HINT;
+}
+micBtn.append(icon("mic"));
+micBtn.addEventListener("click", startLive);
+$("#liveEnd").addEventListener("click", () => endLive());
+orb.addEventListener("click", () => {                 // cut in while it is talking
+  if (live.tap && live.state === "listening") { live.tap = false; paintLive(); dict.resume(true); return; }
+  if (live.state !== "speaking") return;
+  live.skip = true;
+  if (busy && ctl) { mouth.hush(); ctl.abort(); } else mouth.hush();
+});
+/* The browser's own speech recognition, used away from Claude. It is switched off while the concierge talks,
+   so it never hears itself, and it takes a phrase as said once the words stop changing. */
+function browserEars() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || ""));
+  const on = { partial() {}, final() {}, state() {} };
+  const STALL_MS = 1300;
+  let rec = null, kill = null, want = false, paused = false, everStarted = false, tapOnly = false;
+  let wait = null, stall = null, netFails = 0, quick = 0;
+  const fatal = (reason) => {
+    want = false; clearTimeout(stall);
+    if (wait) { wait.fail({ code: reason === "blocked" ? "not_granted" : "unavailable" }); wait = null; }
+    on.state({ state: "idle", reason });
+  };
+  function open(fromTap) {
+    if (!want || paused || rec) return;
+    const r = new SR(), t0 = Date.now();
+    let dead = false, err = "", heard = false, pend = "", doneTo = 0;
+    r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 1; r.continuous = !mobile;
+    const promote = () => {                          // the words stopped changing: take them as said
+      const text = pend.trim(); pend = "";
+      if (dead || !text) return;
+      dead = true; try { r.abort(); } catch {}
+      on.final({ text: text + " " });
+    };
+    const ended = () => {
+      if (rec !== r) return;
+      rec = null; kill = null; clearTimeout(stall);
+      if (!dead && pend.trim()) on.final({ text: pend.trim() + " " });
+      pend = "";
+      if (!want) return;
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        if (!everStarted || fromTap) return fatal("blocked");
+        tapOnly = true; if (!paused) on.state({ state: "tap" });   // this browser wants a tap before each turn
+        return;
+      }
+      if (err === "audio-capture") return fatal("no_mic");
+      if (err === "language-not-supported") return fatal("unavailable");
+      if (err === "network" && ++netFails >= 3) return fatal("network");
+      quick = !heard && Date.now() - t0 < 400 ? quick + 1 : 0;
+      if (quick >= 8) return fatal("unavailable");
+      if (paused) return;
+      if (tapOnly) { on.state({ state: "tap" }); return; }
+      setTimeout(open, err && err !== "no-speech" && err !== "aborted" ? 400 : 120);
+    };
+    r.onstart = () => { everStarted = true; if (wait) { wait.ok(); wait = null; } };
+    r.onresult = (ev) => {
+      if (dead) return;
+      heard = true; netFails = 0;
+      let interim = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i], text = res[0] ? res[0].transcript : "";
+        if (!res.isFinal) interim += text;
+        else if (i >= doneTo) { doneTo = i + 1; if (text.trim()) on.final({ text: text.trim() + " " }); }
+      }
+      pend = interim; clearTimeout(stall);
+      on.partial({ text: interim.trim() });
+      if (interim.trim()) stall = setTimeout(promote, STALL_MS);
+    };
+    r.onerror = (ev) => { err = (ev && ev.error) || "error"; };
+    r.onend = ended;
+    rec = r; kill = () => { dead = true; pend = ""; };
+    try { r.start(); }
+    catch { rec = null; kill = null; if (!everStarted) fatal("unavailable"); else setTimeout(open, 400); }
+  }
+  function shut() {                                  // stop the one that is running, and don't wait on it forever
+    clearTimeout(stall);
+    const r = rec; if (!r) return;
+    if (kill) kill();
+    try { r.abort(); } catch {}
+    setTimeout(() => { if (rec === r) { r.onend = r.onresult = r.onerror = null; rec = null; kill = null; if (want && !paused && !tapOnly) open(); } }, 700);
+  }
+  return {
+    own: true,
+    start() {
+      want = true; paused = false; everStarted = false; tapOnly = false; netFails = 0; quick = 0;
+      const p = new Promise((ok, fail) => { wait = { ok, fail }; });
+      open(true);
+      return p;
+    },
+    stop() { const was = want; want = false; paused = false; shut(); if (was) on.state({ state: "idle", reason: "stopped" }); return Promise.resolve(); },
+    active: () => want,
+    pause() { if (!want || paused) return; paused = true; shut(); },
+    resume(fromTap) {
+      if (!want) return;
+      paused = false;
+      if (tapOnly && !fromTap) { on.state({ state: "tap" }); return; }
+      if (!rec) open(!!fromTap);
+    },
+    onPartial(f) { on.partial = f; }, onFinal(f) { on.final = f; }, onState(f) { on.state = f; }
+  };
+}
+
+dictationPromise.then((d) => {
+  dict = d || (STANDALONE ? browserEars() : null);
+  if (!dict) {
+    hint.textContent = STANDALONE
+      ? (navigator.standalone ? "To talk out loud, open this page in Safari. Here you can type."
+        : "This browser can't listen. Try Safari on an iPhone, or Chrome on Android or a computer. You can still type.")
+      : matchMedia("(pointer: coarse)").matches
+      ? "To talk out loud, open this in Chrome on a computer. Here you can type or use your keyboard's mic."
+      : "To talk out loud, open this in Chrome or the Claude desktop app.";
+    return;
+  }
+  d = dict;
+  micBtn.hidden = chatOff;
+  d.onPartial(({ text }) => {
+    if (!live.on) return;
+    if (live.state === "thinking" && !live.gotText && text && ctl) {   // still talking: take the question back
+      live.buf = live.sent + " "; live.merging = true; setLive("listening"); ctl.abort();
+    }
+    if (muted()) { if (text) live.dirty = true; return; }
+    if (stale()) { if (!text) live.dirty = false; return; }
+    live.partial = text; paintHeard();
+    if (text) clearTimeout(live.timer); else if (live.buf.trim()) armSend();
+  });
+  d.onFinal(({ text }) => {
+    if (!live.on) return;
+    if (muted() || stale()) { live.dirty = false; return; }
+    live.dirty = false;
+    if (isEcho(text)) return;
+    live.buf += text; live.partial = ""; paintHeard(); armSend();
+  });
+  d.onState(({ state, reason }) => {
+    if (state === "idle" && live.on) endLive(reason);
+    if (state === "tap" && live.on) { live.tap = true; paintLive(); }
+  });
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden && live.on && dict && dict.own) endLive("hidden"); });
+
+/* ---------- first screen ---------- */
+function greet() {
+  const hr = new Date().getHours();
+  const part = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  const next = byId["apt-1"], n = attention().length;
+  addMsg("bot", part + ", Dana. Your next visit is with " + next.with + " on " + F.long.format(next.date) + ", " + rel(next.date) + ". " +
+    n + " things need your attention before then.\n\nTell me what's going on and I'll take care of it: rides, rescheduling, bills, refills, booking tests.");
+}
+function startOver() {
+  if (ctl) ctl.abort();
+  if (live.on) endLive();
+  stopSpeaking();
+  resetRecords(); turns = []; log.replaceChildren(); script.offer = null; script.last = null;
+  renderCare(); greet(); showView("chat");
+}
+renderCare();
+greet();
+paintSend();
+paintVoice();
+})();
+</script>
+</body>
+</html>
