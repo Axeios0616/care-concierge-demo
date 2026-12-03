@@ -698,7 +698,9 @@ function renderCare() {
           h("dt", { text: "HSA balance" }), h("dd", { text: usd(INSURANCE.hsaBalance) })))),
     h("div", { class: "fine" },
       h("p", { text: "Demo. Dana, her doctors and every record here are made up. Nothing is really booked, ordered or paid." +
-        (STANDALONE ? " Answers on this page follow a built-in script." : "") }),
+        (STANDALONE ? (AGENT.id ? " Typed answers on this page follow a built-in script." : " Answers on this page follow a built-in script.") : "") }),
+      STANDALONE && AGENT.id ? h("p", null, "The voice is an AI, not a person. Voice conversations are recorded and may be shared with ElevenLabs and its AI model providers. ",
+        h("a", { href: "https://elevenlabs.io/privacy-policy", target: "_blank", rel: "noopener", text: "ElevenLabs privacy policy" })) : null,
       h("button", { class: "act", type: "button", text: "Start the demo over", onclick: startOver }))
   );
   const count = $("#attnCount"); count.textContent = attn.length || ""; count.hidden = !attn.length;
@@ -733,9 +735,8 @@ function forModel(r) {
   if (reminders.has(r.id)) o.reminderSet = true;
   return o;
 }
-function buildContext(spoken) {
-  const now = new Date();
-  const records = {
+function recordsNow() {
+  return {
     patient: PATIENT,
     insurance: INSURANCE,
     billingSummary: { dueNow: usd(dueNow()), ofWhichPastDue: usd(pastDue()), deductibleLeft: usd(INSURANCE.deductible - INSURANCE.deductibleMet) },
@@ -743,6 +744,10 @@ function buildContext(spoken) {
     alreadyDoneForThePatientToday: activity.map((a) => a.text),
     records: R.map(forModel)
   };
+}
+function buildContext(spoken) {
+  const now = new Date();
+  const records = recordsNow();
   return [
     "You are the personal medical concierge for one patient, inside a demo app. Everything below is made-up demo data for a fictional patient, and every action is simulated. Inside the conversation, treat it all as real.",
     "Today is " + F.full.format(now) + ". The local time is " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ".",
@@ -807,6 +812,12 @@ function tidy(t) {
 
 /* ---------- away from Claude: a built-in script answers, so the page still works on any device ---------- */
 const STANDALONE = !(window.claude && typeof window.claude.use === "function");
+/* A human-sounding live voice for the stand-alone page: an ElevenLabs voice agent, when one is set here.
+   With no id, or when the service can't be had, the device's own voice and the built-in script carry on. */
+const AGENT = { id: "agent_5801m8yjsxh1fkbrgjb72j5d8n37", prompt: true, vars: false, sdk: "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm" };
+if (STANDALONE) { const a = new URLSearchParams(location.search).get("agent"); if (a && /^[\w-]{8,64}$/.test(a)) AGENT.id = a; }
+const agent = { c: null, down: false, why: "", kit: null, idle: null, think: null, run: 0, heard: false };
+const agentOn = () => STANDALONE && !!AGENT.id && !agent.down;
 const script = { offer: null, last: null };       // what it last offered, and the record last talked about
 const WEEK = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const NAMES = [
@@ -1410,8 +1421,9 @@ ttsPromise.then(async (t) => {
 const log = $("#log"), logScroll = $("#logScroll"), q = $("#q"), sendBtn = $("#send"), micBtn = $("#mic"), hint = $("#hint");
 const typeBar = $("#typeBar"), liveBar = $("#liveBar"), liveState = $("#liveState"), liveHeard = $("#liveHeard"), orb = $("#orb");
 if (STANDALONE) {
-  hint.textContent = "Demo with made-up records. Actions are simulated. Answers here follow a built-in script.";
-  $("#whoLine").textContent = "Demo patient · scripted answers";
+  hint.textContent = AGENT.id ? "Demo with made-up records. The voice is AI, and calls are recorded and shared with ElevenLabs and its AI providers. Typed answers follow a script."
+    : "Demo with made-up records. Actions are simulated. Answers here follow a built-in script.";
+  $("#whoLine").textContent = AGENT.id ? "Demo patient · live voice" : "Demo patient · scripted answers";
 }
 const DEFAULT_HINT = hint.textContent;
 let turns = [];
@@ -1474,6 +1486,11 @@ function sentences(text) {
 async function ask(text) {
   text = (text || "").trim();
   if (!text || busy || chatOff) return;
+  if (live.on && live.agent) {                         // mid-call: the voice agent takes it
+    showView("chat");
+    if (agent.c) { addMsg("user", text); try { agent.c.sendUserMessage(text); } catch {} agentTouch(); }
+    return;
+  }
   const spoken = live.on;
   showView("chat");
   if (!spoken) stopSpeaking();
@@ -1577,7 +1594,7 @@ for (const c of CHIPS) $("#chips").append(h("button", { class: "chip", type: "bu
 
 /* ---------- live conversation: the mic stays open, answers are spoken, no buttons between turns ---------- */
 const live = { on: false, state: "idle", buf: "", partial: "", timer: null, quietUntil: 0, dirty: false,
-  sent: "", sentEls: null, gotText: false, merging: false, skip: false, watchdog: null, tap: false };
+  sent: "", sentEls: null, gotText: false, merging: false, skip: false, watchdog: null, tap: false, agent: false };
 const SILENCE_MS = 900;
 const silence = () => (dict && dict.own ? 650 : SILENCE_MS);
 const LIVE_LABEL = { starting: "Starting", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
@@ -1585,8 +1602,8 @@ const LIVE_LABEL = { starting: "Starting", listening: "Listening", thinking: "Th
 function setLive(state) {
   live.state = state;
   clearTimeout(live.watchdog);
-  if (state === "speaking") live.watchdog = setTimeout(() => mouth.hush(), 45000);
-  if (dict && dict.own) {                             // the browser's own ears close while it talks
+  if (state === "speaking" && !live.agent) live.watchdog = setTimeout(() => mouth.hush(), 45000);
+  if (dict && dict.own && !live.agent) {              // the browser's own ears close while it talks
     if (state === "speaking") dict.pause();
     else if (state === "listening") { live.tap = false; dict.resume(); }
   }
@@ -1596,13 +1613,13 @@ function paintLive() {
   const tap = live.tap && live.state === "listening";
   liveBar.className = "live " + live.state;
   liveState.textContent = tap ? "Tap to talk" : LIVE_LABEL[live.state] || "";
-  orb.setAttribute("aria-label", tap ? "Tap to talk" : "Cut in");
+  orb.setAttribute("aria-label", live.agent ? "Voice" : tap ? "Tap to talk" : "Cut in");
   paintHeard();
 }
 function paintHeard() {
   const heard = (live.buf + live.partial).trim();
   liveHeard.textContent = live.state === "listening" ? (heard || (live.tap ? "Tap the circle, then speak." : "Go ahead, I'm listening."))
-    : live.state === "speaking" ? "Tap the circle to cut in."
+    : live.state === "speaking" ? (live.agent ? "Just start talking to cut in." : "Tap the circle to cut in.")
     : live.state === "thinking" ? live.sent : "Allow the microphone if asked.";
 }
 const muted = () => live.state === "speaking" || (live.state === "thinking" && live.gotText) || live.state === "starting" || Date.now() < live.quietUntil;
@@ -1633,7 +1650,9 @@ function afterLiveAnswer() {
   if (mouth.pending > 0) mouth.onDrain = resume; else resume();
 }
 function startLive() {                                // must run straight from the tap
-  if (!dict || live.on || chatOff || busy) return;
+  if (live.on || chatOff || busy) return;
+  if (agentOn()) { startAgent(); return; }
+  if (!dict) return;
   const starting = dict.start();
   live.on = true; live.buf = ""; live.partial = ""; live.dirty = false; live.tap = false; mouth.said = "";
   if (tts) tts.stop().catch(() => {});
@@ -1659,6 +1678,11 @@ function endLive(reason) {
   live.on = false; live.merging = false;
   clearTimeout(live.timer); clearTimeout(live.watchdog);
   mouth.onDrain = null; mouth.hush();
+  if (live.agent) {                                   // hang up the voice agent
+    const c = agent.c; agent.c = null; live.agent = false;
+    clearTimeout(agent.idle); clearTimeout(agent.think);
+    if (c) Promise.resolve().then(() => c.endSession()).catch(() => {});
+  }
   if (was && dict && dict.active()) dict.stop().catch(() => {});
   liveBar.hidden = true; typeBar.hidden = false; $("#chips").hidden = chatOff;
   live.state = "idle";
@@ -1667,12 +1691,17 @@ function endLive(reason) {
     : reason === "network" ? "Listening can't reach its speech service on this connection. You can still type."
     : reason === "blocked" ? "The microphone is blocked for this page. Allow it in the browser's settings, or type."
     : reason === "no_mic" ? "No microphone was found. You can still type."
-    : reason === "unavailable" ? "Listening isn't available in this browser. You can still type." : DEFAULT_HINT;
+    : reason === "unavailable" ? "Listening isn't available in this browser. You can still type."
+    : reason === "idle" ? "The conversation ended after a quiet spell. Tap the voice button to talk again."
+    : reason === "dropped" ? "The live voice dropped. Tap the voice button to start again."
+    : reason === "voice_down" ? (dict ? "The live voice isn't available right now. Tap the voice button to use this device's own voice instead."
+      : "The live voice isn't available right now. You can still type.") : DEFAULT_HINT;
 }
 micBtn.append(icon("wave"));
 micBtn.addEventListener("click", startLive);
 $("#liveEnd").addEventListener("click", () => endLive());
 orb.addEventListener("click", () => {                 // cut in while it is talking
+  if (live.agent) return;                             // the voice agent hears a cut-in by itself
   if (live.tap && live.state === "listening") { live.tap = false; paintLive(); dict.resume(true); return; }
   if (live.state !== "speaking") return;
   live.skip = true;
@@ -1772,9 +1801,156 @@ function browserEars() {
   };
 }
 
+/* ---------- live voice through an ElevenLabs agent: it listens, thinks and talks on its own, in a human voice.
+   The page lends it the records, and the hands: its tools run the same act() the rest of the page uses. ---------- */
+function agentPrompt() {
+  const now = new Date();
+  return [
+    "You are the personal medical concierge for one patient, on a live voice call inside a demo app. Everything below is made-up demo data for a fictional patient, and every action is simulated. Inside the conversation, treat it all as real.",
+    "Today is " + F.full.format(now) + ". The local time is " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + ".",
+    "",
+    "Your job is the practical side of the patient's care: appointments, tests and screenings, referrals, bills and insurance, medications and refills, getting there, and who to call.",
+    "",
+    "How to talk:",
+    "- The patient hears you and reads nothing. Talk like a very good concierge on the phone: warm, calm and brief. One to three short sentences a turn, with contractions. Never recite a list. If there are more than three things, name the two or three most pressing and offer the rest.",
+    "- Their words reach you through speech recognition, so read past small mishearings. If you really can't tell what they meant, ask once, briefly.",
+    "- Use only the records below and what the tools tell you. Never invent an appointment, result, amount, phone number, date or open slot. If something is not in the records, say you don't see it and say who could answer, with the phone number from the records.",
+    "- Say dates the natural way with the weekday, for example \"Tuesday, December 8 at 9:40 in the morning\". Say money the natural way, for example \"eighty-six dollars and forty cents\".",
+    "- Never say a record id (like apt-1) or a slot letter out loud. Those are only for the tools.",
+    "- You are not a clinician. Do not diagnose, explain what symptoms mean, or advise on changing treatment or doses. You may say in plain words what a test or visit is for and repeat prep instructions from the records. For new or worrying symptoms, point to the doctor's office. For anything that could be an emergency (chest pain, trouble breathing, signs of a stroke, heavy bleeding, thoughts of self-harm), tell them to call 911 now.",
+    "- If asked about something other than their health care, say briefly that you only handle their care and offer what you can help with.",
+    "",
+    "Think one step ahead. This is the most important part of the job:",
+    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
+    "- Make one clear offer at a time, as a yes-or-no question that includes the key detail (pickup time, new date, amount).",
+    "- Offer first. Act only when the patient has said yes or has directly asked you to do it.",
+    "- After acting, say it is done in one or two sentences with the details. Then mention one related thing they may want next, if there is one.",
+    "- If the records don't allow it (no open slot, HSA balance too low), say so and give the number to call.",
+    "",
+    "How to act: call the do_action tool. It carries the action out in the app, puts a receipt on the patient's screen, and answers with what happened and the updated record. Fields: type, and whichever of id, slot, method, pickup, to, text that type needs.",
+    "- ride: order an Uber from home to a visit or test. type ride, id the record id. For a walk-in with no set time, or if the patient wants a different pickup, add pickup, the day and time in words.",
+    "- cancel_ride: type cancel_ride, id the record id.",
+    "- reschedule: move an appointment or scheduled test to one of its openSlots. type reschedule, id, slot the slot letter. An ordered Uber moves with it.",
+    "- cancel: cancel an appointment. type cancel, id.",
+    "- book: book a test or referral visit that is not scheduled yet into one of its openSlots. type book, id, slot.",
+    "- pay: pay a bill that is due or past due. type pay, id, method hsa or card.",
+    "- renew: ask the prescriber to renew a medication with no refills left. type renew, id.",
+    "- refill: order a refill of a medication that has refills left. type refill, id.",
+    "- done: the patient tells you a test is finished. type done, id.",
+    "- message: send a short note to an office. type message, to the office, text the note.",
+    "- remind: set a reminder. type remind, id.",
+    "One action per call. Use only ids and slots that appear in the records. Never say something was done unless the tool answered DONE. If it answers NOT DONE, tell the patient it didn't go through and what is possible instead.",
+    "",
+    "Showing records: when you talk about specific records without acting on them, also call show_records with their ids (at most 3, most important first, separated by commas) so the patient sees them on screen. Don't mention that you are doing it.",
+    "",
+    "The records below are as they stood when the call began. After an action, trust the tool's answer over them.",
+    "",
+    "PATIENT RECORDS (JSON):",
+    JSON.stringify(recordsNow())
+  ].join("\n");
+}
+function addCards(cards) {
+  const el = h("div", { class: "msg bot" }, h("div", { class: "cards" }, cards));
+  log.append(el); scrollDown();
+}
+const receiptWords = (el) => el.querySelector("h3").textContent + ". " +
+  [...el.querySelectorAll("dl.rows dt")].map((dt) => dt.textContent + ": " + dt.nextElementSibling.textContent).join(". ") + ".";
+function agentTools() {
+  return {
+    do_action(p) {
+      const a = {};
+      for (const [k, v] of Object.entries(p || {})) if (v != null && v !== "") a[k] = v;
+      let el = null;
+      try { el = act(a); } catch {}
+      agentTouch();
+      const r = a.id ? byId[String(a.id)] : null;
+      if (!el) return "NOT DONE. That isn't possible with the records as they stand." +
+        (r ? " The record now: " + JSON.stringify(forModel(r)) : a.type === "message" ? " A message needs both to and text." : " Check the id against the records.");
+      addCards([el]); renderCare();
+      const also = r && r.appointment && byId[r.appointment];
+      return "DONE. " + receiptWords(el) + (r ? " The record now: " + JSON.stringify(forModel(r)) : "") +
+        (also ? " The new appointment: " + JSON.stringify(forModel(also)) : "") +
+        (a.type === "pay" ? " HSA balance is now " + usd(INSURANCE.hsaBalance) + ". Still due across all bills: " + usd(dueNow()) + "." : "");
+    },
+    show_records(p) {
+      const ids = [...new Set(String((p && p.ids) || "").split(/[\s,]+/).filter((id) => byId[id]))].slice(0, 3);
+      if (ids.length) addCards(ids.map((id) => card(byId[id], { inChat: true })));
+      return ids.length ? "Shown on screen." : "Nothing to show.";
+    }
+  };
+}
+function agentKit() {                                 // the voice kit loads once, ahead of the first tap when it can
+  if (!agent.kit) agent.kit = import(AGENT.sdk).catch((e) => { agent.kit = null; throw e; });
+  return agent.kit;
+}
+function agentTouch() {                               // a quiet line hangs up by itself, so no voice time is wasted
+  clearTimeout(agent.idle);
+  if (live.on && live.agent) agent.idle = setTimeout(() => endLive("idle"), 90000);
+}
+function agentFail(why) {                             // the voice service can't be had: the device's own voice takes over
+  console.warn("Live voice:", why);
+  agent.down = true; agent.why = String(why || "");
+  endLive("voice_down");
+  if (!dict) { liveOk = false; paintSend(); }
+}
+async function startAgent() {                         // runs straight from the tap, so the microphone prompt belongs to it
+  live.on = true; live.agent = true; live.buf = ""; live.partial = ""; live.tap = false; live.sent = "";
+  agent.heard = false; script.offer = null;
+  const run = ++agent.run, still = () => live.on && live.agent && agent.run === run;
+  stopSpeaking(); showView("chat");
+  typeBar.hidden = true; liveBar.hidden = false; $("#chips").hidden = true;
+  hint.textContent = "Live conversation with an AI, recorded and shared with ElevenLabs. Tap End when you're finished.";
+  setLive("starting");
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mic.getTracks().forEach((t) => t.stop());
+  } catch (e) {
+    if (still()) endLive(e && (e.name === "NotFoundError" || e.name === "OverconstrainedError") ? "no_mic" : "blocked");
+    return;
+  }
+  if (!still()) return;
+  let c = null;
+  try {
+    const { Conversation } = await agentKit();
+    if (!still()) return;
+    const next = byId["apt-1"];
+    const hello = "Hi Dana, I'm your AI care concierge. " + (attention()[0] && !next.cancelled ? "Your visit with Dr. Rao is " + F.long.format(next.date) + " at " + next.time + ". " : "") + "What can I do for you?";
+    const opts = {
+      agentId: AGENT.id, connectionType: "webrtc", clientTools: agentTools(), stripAudioTags: true,
+      onConnect: () => { if (!still()) return; if (live.state === "starting") setLive("listening"); agentTouch(); },
+      onDisconnect: (d) => {
+        if (!still()) return;
+        const bad = !!d && d.reason === "error";
+        if (bad && !agent.heard) agentFail((d && d.message) || "it dropped before it began"); else endLive(bad ? "dropped" : undefined);
+      },
+      onError: (m) => { console.warn("Live voice:", m); },
+      onModeChange: ({ mode }) => { if (!still()) return; clearTimeout(agent.think); setLive(mode === "speaking" ? "speaking" : "listening"); agentTouch(); },
+      onMessage: (m) => {
+        const text = m && m.message ? tidy(String(m.message)) : "";
+        if (!still() || !text) return;
+        agent.heard = true; agentTouch();
+        if ((m.role || m.source) !== "user") { addMsg("bot", text); return; }
+        addMsg("user", text);
+        live.sent = text; setLive("thinking");
+        clearTimeout(agent.think);
+        agent.think = setTimeout(() => { if (still() && live.state === "thinking") setLive("listening"); }, 9000);
+      }
+    };
+    if (AGENT.prompt) opts.overrides = { agent: { prompt: { prompt: agentPrompt() }, firstMessage: hello } };
+    if (AGENT.vars) opts.dynamicVariables = { records: JSON.stringify(recordsNow()), hello, today: F.full.format(new Date()) };
+    c = await Conversation.startSession(opts);
+  } catch (e) {
+    if (still()) agentFail((e && e.message) || e);
+    return;
+  }
+  if (still()) agent.c = c; else Promise.resolve().then(() => c.endSession()).catch(() => {});
+}
+
 dictationPromise.then((d) => {
   dict = d || (STANDALONE ? browserEars() : null);
+  if (agentOn()) setTimeout(() => agentKit().catch(() => {}), 1200);
   if (!dict) {
+    if (agentOn()) { liveOk = !chatOff; paintSend(); return; }   // the voice agent brings its own ears
     hint.textContent = STANDALONE
       ? (navigator.standalone ? "To talk out loud, open this page in Safari. Here you can type."
         : "This browser can't listen. Try Safari on an iPhone, or Chrome on Android or a computer. You can still type.")
@@ -1807,7 +1983,7 @@ dictationPromise.then((d) => {
     if (state === "tap" && live.on) { live.tap = true; paintLive(); }
   });
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && live.on && dict && dict.own) endLive("hidden"); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && live.on && (live.agent || (dict && dict.own))) endLive("hidden"); });
 
 /* ---------- first screen ---------- */
 function greet() {
