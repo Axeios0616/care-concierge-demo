@@ -5,7 +5,7 @@
   "scope": "./",
   "display": "minimal-ui",
   "background_color": "#EEF5F3",
-  "theme_color": "#29707A",
+  "theme_color": "#042315",
   "icons": [
     {
       "src": "icon-192.png",
