@@ -1730,17 +1730,21 @@ const silence = () => (dict && dict.own ? 650 : SILENCE_MS);
 const LIVE_LABEL = { starting: "Starting", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
 /* Her mouth follows the real sound of the voice when the page can measure it, and a talking rhythm when it can't. */
-const lips = { el: $("#orbMouth"), raf: 0, peak: 0.08, level: 0 };
-function lipSync() {
+const lips = { el: $("#orbMouth"), raf: 0, avg: 0, at: 0, since: 0 };
+function lipSync(now) {
   lips.raf = 0;
-  if (!live.on || live.state !== "speaking") { lips.el.style.opacity = ""; orb.classList.remove("lip"); lips.level = 0; return; }
+  if (!live.on || live.state !== "speaking") { lips.el.style.opacity = ""; orb.classList.remove("lip"); lips.avg = 0; lips.at = 0; lips.since = 0; return; }
   let v = 0;
   try { if (agent.c && typeof agent.c.getOutputVolume === "function") v = agent.c.getOutputVolume() || 0; } catch {}
   if (v > 0.01) orb.classList.add("lip");
-  if (orb.classList.contains("lip")) {
-    lips.peak = Math.max(lips.peak * 0.995, v, 0.05);
-    lips.level = Math.max(v / lips.peak, lips.level * 0.6);
-    lips.el.style.opacity = lips.level > 0.45 ? "1" : lips.level > 0.2 ? "0.55" : "0";
+  if (orb.classList.contains("lip")) {                // louder than the last third of a second: open. Quieter: closed.
+    const dt = lips.at ? Math.min(now - lips.at, 100) : 17; lips.at = now;
+    lips.avg = lips.avg ? lips.avg + (v - lips.avg) * (1 - Math.exp(-dt / 300)) : v;
+    const d = v - lips.avg;
+    const open = v >= 0.05 && d > 0.01;
+    if (!open) lips.since = 0; else if (!lips.since) lips.since = now;
+    const held = open ? now - lips.since : 0;         // a long open sound still flutters, as a mouth does
+    lips.el.style.opacity = open ? (held > 200 && Math.floor((held - 200) / 110) % 2 === 0 ? "0.55" : "1") : v >= 0.05 && d > -0.01 ? "0.55" : "0";
   }
   lips.raf = requestAnimationFrame(lipSync);
 }
