@@ -151,7 +151,8 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .live-text strong { font: 600 0.9375rem/1.3 var(--font-display); }
 .live-text span { font-size: 0.875rem; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .end { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-weight: 600; }
-.hint { font-size: 0.75rem; color: var(--ink-2); text-align: center; min-height: 1.1em; }
+.hint { font-size: 0.75rem; color: var(--ink-2); text-align: center; }
+.hint:empty { display: none; }
 
 /* Care view */
 .care { display: flex; flex-direction: column; gap: 26px; }
@@ -344,7 +345,7 @@ body { background: radial-gradient(120% 55% at 100% 0%, color-mix(in srgb, var(-
         <button class="round" id="mic" type="button" aria-label="Start a voice conversation" title="Start a voice conversation" hidden></button>
         <button class="round" id="send" type="submit" aria-label="Send" title="Send"></button>
       </div>
-      <p class="hint" id="hint">Demo. Dana and every record here are made up. Actions are simulated.</p>
+      <p class="hint" id="hint"></p>
     </form>
   </section>
 
@@ -946,7 +947,7 @@ const RULES = [
   ["It is not a clinician", "No diagnosis, no reading of results, no advice on changing a medicine or a dose. Those go to the doctor's office."],
   ["Emergencies go to 911", "Chest pain, trouble breathing, signs of a stroke, heavy bleeding or thoughts of self-harm: it says to call 911 now."],
   ["Everything is logged", "Each action is recorded with the time and details, so Dana and her care team can see what was done."],
-  ["It says it is an AI", "The voice introduces itself as an AI, and callers are told the call is recorded."]
+  ["It says it is an AI", "The voice introduces itself as an AI. The notice that calls are recorded is on the My care tab."]
 ];
 function realRows() {
   const talk = !STANDALONE ? "Real. Claude answers from the records on this page."
@@ -1768,11 +1769,6 @@ const typeBar = $("#typeBar"), liveBar = $("#liveBar"), liveState = $("#liveStat
 let DEFAULT_HINT = hint.textContent;
 function paintMode() {                                // says who is answering: the AI agent, or the built-in script
   if (!STANDALONE) return;
-  const was = DEFAULT_HINT;
-  DEFAULT_HINT = !AGENT.id ? "Demo with made-up records. Actions are simulated. Answers here follow a built-in script."
-    : chatOn() ? "Demo with made-up records. Answers are AI. Voice calls and typed questions are recorded and shared with ElevenLabs and its AI providers."
-    : "Demo with made-up records. The voice is AI, and calls are recorded and shared with ElevenLabs and its AI providers. Typed answers follow a script right now.";
-  if (hint.textContent === was) hint.textContent = DEFAULT_HINT;
   $("#whoLine").textContent = !AGENT.id ? "Demo patient · scripted answers" : chatOn() ? "Demo patient · live AI" : "Demo patient · live voice";
 }
 paintMode();
@@ -2092,7 +2088,7 @@ function startLive() {                                // must run straight from 
   if (tts) tts.stop().catch(() => {});
   mouth.prime();
   typeBar.hidden = true; liveBar.hidden = false; $("#chips").hidden = true;
-  hint.textContent = "Live conversation. Just talk. Tap End when you're finished.";
+  hint.textContent = "";
   setLive("starting");
   starting.then(() => {
     if (!live.on) return;
@@ -2430,7 +2426,7 @@ async function startAgent() {                         // runs straight from the 
   const run = ++agent.run, still = () => live.on && live.agent && agent.run === run;
   stopSpeaking(); showView("chat");
   typeBar.hidden = true; liveBar.hidden = false; $("#chips").hidden = true;
-  hint.textContent = "Live conversation with an AI, recorded and shared with ElevenLabs. Tap End when you're finished.";
+  hint.textContent = "";
   setLive("starting");
   try {
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
