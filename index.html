@@ -441,8 +441,28 @@ const PATIENT = {
 const INSURANCE = {
   plan: "Larkspur Health Plan, Silver PPO", memberId: "LHP-0048-2291", memberServices: "555-0100",
   deductible: 1500, deductibleMet: 1180, outOfPocketMax: 4500, outOfPocketSoFar: 1640,
-  primaryCareCopay: 45, specialistCopay: 70, hsaBalance: 612.5
+  primaryCareCopay: 45, specialistCopay: 70, hsaBalance: 612.5,
+  outOfNetworkCare: "Still covered, but at a lower rate: the patient pays 40% of the bill after a separate $3,000 deductible, and the clinic can bill her the difference."
 };
+/* who is in the plan's network. A real concierge would read this from the plan's provider directory. */
+const SWITCH_TO = "Marlow Physical Therapy";
+const PROVIDERS = [
+  { name: "Dr. Anika Rao", role: "Primary care doctor", place: "Pinemoor Family Medicine", inNetwork: true, re: /\brao\b|primary care|family (doctor|medicine)|\bpcp\b|pinemoor family|my doctor\b/ },
+  { name: "Jo Okafor, RD", role: "Dietitian", place: "Pinemoor Family Medicine", inNetwork: true, re: /okafor|dietit|nutrition/ },
+  { name: "Dr. Marcus Oyelaran", role: "Cardiologist", place: "Harrowgate Heart Center", inNetwork: true, re: /oyelaran|cardiolog|heart|harrowgate|\becho/ },
+  { name: "Dr. Priya Nand", role: "Eye doctor", place: "Brightwell Eye Care", inNetwork: true, re: /\bnand\b|\beye|brightwell/ },
+  { name: "Dr. Elena Voss", role: "Orthopedist", place: "Tallis Orthopedics", inNetwork: true, re: /\bvoss\b|orthop|tallis|knee doctor/ },
+  { name: "Kestrel Physical Therapy", role: "Physical therapy clinic", place: "Kestrel Physical Therapy", inNetwork: false, re: /kestrel|physical therap|physio|\bpt\b/,
+    note: "The physical therapy referral was sent here. " + SWITCH_TO + " is the in-network clinic nearest her; Dr. Rao's office can send the referral there instead." },
+  { name: "Corvale Labs", role: "Lab", place: "Corvale Labs", inNetwork: true, re: /corvale|\blabs?\b|blood ?(work|test|draw)|urine/ },
+  { name: "Fennick Imaging", role: "Imaging center", place: "Fennick Imaging", inNetwork: true, re: /fennick|imaging|x.?ray|mammo/ },
+  { name: "Pinemoor Urgent Care", role: "Urgent care", place: "Pinemoor Urgent Care", inNetwork: true, re: /urgent care/ },
+  { name: "Alder Street Pharmacy", role: "Pharmacy", place: "Alder Street Pharmacy", inNetwork: true, re: /pharmac|alder street/ },
+  { name: SWITCH_TO, role: "Physical therapy clinic", place: SWITCH_TO, inNetwork: true, spare: true, re: /marlow/,
+    note: "Not one of her providers yet. 12 Sable Street, 555-0129, about 14 minutes from home." }
+];
+const inNetwork = (place) => { const p = PROVIDERS.find((x) => x.place === place); return p ? p.inNetwork : null; };
+const netWord = (r) => { const n = r && r.place ? inNetwork(r.place) : null; return n == null ? null : n ? "In network" : "Out of network. You would pay more here."; };
 const slots = (...list) => list.map(([n, time], i) => ({ slot: "abcdef"[i], date: day(n), time }));
 
 function makeRecords() {
@@ -504,7 +524,7 @@ function makeRecords() {
       openSlots: slots([13, "10:45 AM"], [18, "3:15 PM"]) },
     { id: "ref-3", kind: "referral", title: "Physical therapy", to: "Kestrel Physical Therapy", place: "Kestrel Physical Therapy",
       phone: "555-0134", reason: "Right knee strengthening", from: "Dr. Anika Rao", status: "pending", submitted: day(-6),
-      typicalWait: "7 to 10 business days", nextStep: "Nothing to do yet. Larkspur is still reviewing it." },
+      typicalWait: "7 to 10 business days", nextStep: "Larkspur is still reviewing it. Kestrel is out of network, so it would cost more than an in-network clinic." },
 
     { id: "bill-1", kind: "bill", title: "Office visit, yearly check-up", place: "Pinemoor Family Medicine", serviceDate: day(-21),
       billed: 240, planDiscount: 62, insurancePaid: 133, youOwe: 45, status: "due", due: day(9), billingPhone: "555-0143" },
@@ -592,7 +612,7 @@ const SYSTEMS = {
   billing: { name: "Billing and payments", eg: "the clinic's billing system and its card processor",
     knows: "Statements, what insurance paid and what is still owed.", does: "Pay a bill with a card Dana already has on file." },
   plan: { name: "Health plan", eg: "the insurer's member records",
-    knows: "Deductible, out-of-pocket totals, copays and the HSA balance.", does: "Nothing. It only reads." },
+    knows: "Deductible, out-of-pocket totals, copays, the HSA balance, and which doctors and clinics are in network.", does: "Nothing. It only reads." },
   pharmacy: { name: "Pharmacy and prescriptions", eg: "the pharmacy's refill system and the renewal requests doctors' offices already receive",
     knows: "Each medicine, the supply left and the refills left.", does: "Order a refill, or ask the prescriber to renew." },
   rides: { name: "Rides", eg: "a health ride service, for example Uber Health",
@@ -721,6 +741,10 @@ function carryOut(a) {
       const to = String(a.to || "").slice(0, 60), text = String(a.text || "").slice(0, 400);
       if (!to || !text) return null;
       note("Sent a message to " + to);
+      if (/marlow|in.?network/i.test(text) && byId["ref-3"].status === "pending") {
+        byId["ref-3"].switchAsked = true;
+        byId["ref-3"].nextStep = "You asked Dr. Rao's office to send it to " + SWITCH_TO + ", which is in network. Waiting to hear back.";
+      }
       return receipt("Message sent", [["To", to], ["Message", text]]);
     }
     case "remind": {
@@ -759,17 +783,17 @@ function detailRows(r) {
   switch (r.kind) {
     case "appointment":
       add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("Bring", r.bring); add("Before", r.prep);
-      add("Copay", r.copay ? usd(r.copay) : "None"); add("Phone", r.phone); break;
+      add("Copay", r.copay ? usd(r.copay) : "None"); add("Network", netWord(r)); add("Phone", r.phone); break;
     case "test":
       if (r.status === "done") { add("Done", F.long.format(r.doneOn)); break; }
       add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("When", r.status === "scheduled" ? F.long.format(r.date) + " at " + r.time : r.hours);
-      add("Prep", r.prep); add("Needed for", r.neededForText); add("Last done", r.lastDone); add("Cost", r.coverage); add("Phone", r.phone); break;
+      add("Prep", r.prep); add("Needed for", r.neededForText); add("Last done", r.lastDone); add("Cost", r.coverage); add("Network", netWord(r)); add("Phone", r.phone); break;
     case "referral":
       add("Next step", r.nextStep);
       if (r.visitsAuthorized) add("Approved for", r.visitsAuthorized + " visits");
       if (r.expires) add("Good until", F.long.format(r.expires) + " (" + rel(r.expires) + ")");
       if (r.submitted) add("Sent", F.long.format(r.submitted) + ". Usually takes " + r.typicalWait + ".");
-      add("Phone", r.phone); break;
+      add("Network", r.switchAsked ? "Out of network. You asked for it to go to " + SWITCH_TO + " instead." : netWord(r)); add("Phone", r.phone); break;
     case "medication":
       if (r.runsOut) add("Runs out", F.long.format(r.runsOut) + " (" + rel(r.runsOut) + ")");
       if (r.nextRefill && !r.refillOrdered) add("Next refill", F.long.format(r.nextRefill));
@@ -957,12 +981,15 @@ function forModel(r) {
           pickupIfOrdered: r.date && r.time ? F.long.format(r.date) + " at " + pickupTime(r) + " from home" : "walk-in with no set time, so ask what day and time to be picked up" };
   }
   if (reminders.has(r.id)) o.reminderSet = true;
+  const net = r.place ? inNetwork(r.place) : null;
+  if (net != null) o.network = net ? "in network" : "out of network";
   return o;
 }
 function recordsNow() {
   return {
     patient: PATIENT,
     insurance: INSURANCE,
+    providersAndNetwork: PROVIDERS.map((p) => ({ name: p.name, role: p.role, place: p.place, network: p.inNetwork ? "in network" : "out of network", note: p.note })),
     billingSummary: { dueNow: usd(dueNow()), ofWhichPastDue: usd(pastDue()), deductibleLeft: usd(INSURANCE.deductible - INSURANCE.deductibleMet) },
     needsAttentionInOrder: attention().map((a) => ({ id: a.id, what: a.title, why: a.why })),
     alreadyDoneForThePatientToday: activity.map((a) => a.text),
@@ -983,6 +1010,7 @@ function buildContext(spoken) {
     "- Talk to the patient as \"you\", warm and brief, like a very good concierge on the phone. One to four short sentences. Give a list only when they ask for everything of one kind.",
     "- Your answer may be read aloud. Plain sentences only. No markdown, no asterisks, no headings, no tables, no emoji. For a list, put each item on its own line starting with \"- \".",
     "- Use only the records below. Never invent an appointment, result, amount, phone number, date or open slot. If something is not in the records, say you don't see it and say who could answer, with the phone number from the records.",
+    "- In network or not: the records say it for every doctor, clinic, lab and the pharmacy (providersAndNetwork, and network on each record). Answer straight from that, and say what it means for cost: the usual copay in network, insurance.outOfNetworkCare out of network. For anyone who is not listed, say you can't see them in the plan's directory here and give Larkspur member services. If a referral is going to an out-of-network clinic, say so plainly and offer to message the referring doctor's office asking them to send it to the in-network clinic named in the note instead.",
     "- Say dates the natural way with the weekday, for example \"Tuesday, December 8 at 9:40 in the morning\".",
     "- Never say a record id (like apt-1) or a slot letter in your answer. Those only go in the last lines described below.",
     "- You are not a clinician. Do not diagnose, explain what symptoms mean, or advise on changing treatment or doses. You may say in plain words what a test or visit is for and repeat prep instructions from the records. For new or worrying symptoms, point to the doctor's office. For anything that could be an emergency (chest pain, trouble breathing, signs of a stroke, heavy bleeding, thoughts of self-harm), tell them to call 911 now.",
@@ -1220,6 +1248,29 @@ function doRemind(r) {
   if (reminders.has(r.id)) return "You already have a reminder set for " + who(r) + ".";
   return "Done. I've set a reminder for " + who(r) + "." + DO({ type: "remind", id: r.id });
 }
+function switchOffer() {                               // the one clinic that is out of network, and the way round it
+  const r = byId["ref-3"], out = PROVIDERS.find((p) => !p.inNetwork);
+  if (r.switchAsked) return " You've already asked Dr. Rao's office to send that referral to " + SWITCH_TO + ", which is in network.";
+  if (r.status !== "pending") return "";
+  script.last = r.id;
+  script.offer = { kind: "message", to: "Dr. Rao's office", text: "Dana Whitfield would like her physical therapy referral sent to " + SWITCH_TO + " (in network, 555-0129) instead of " + out.name + ", which is out of network with her Larkspur plan." };
+  return " " + SWITCH_TO + " is in network and about 14 minutes from home. Want me to ask Dr. Rao's office to send the referral there instead?";
+}
+function networkTalk(t) {
+  const I = INSURANCE, out = PROVIDERS.filter((p) => !p.inNetwork), mine = PROVIDERS.filter((p) => !p.spare);
+  const cost = "You could still go, but you'd pay 40% of the bill after a separate $3,000 deductible, instead of a " + usd(I.specialistCopay) + " copay.";
+  const p = PROVIDERS.find((x) => x.re.test(t));
+  if (p && p.inNetwork) {
+    const pay = /Primary|Dietit/.test(p.role) ? (p.role === "Dietitian" ? " Those visits have no copay." : " Your copay there is " + usd(I.primaryCareCopay) + ".")
+      : /ist$|Eye/.test(p.role) ? " Your copay is " + usd(I.specialistCopay) + " a visit." : "";
+    return "Yes. " + p.name + (p.place !== p.name ? " at " + p.place : "") + " is in network with your Larkspur plan." + pay;
+  }
+  if (p) return "No. " + p.name + " is out of network with your Larkspur plan. " + cost + switchOffer() + SHOW("ref-3");
+  if (/\bdr\b|doctor [a-z]+$|dr\. /.test(t) && !/\b(my|all|any|are|which|who)\b/.test(t)) return "I don't see that doctor in your records, so I can't check them from here. Larkspur member services can tell you at " + I.memberServices + ".";
+  const docs = mine.filter((x) => x.inNetwork && /^Dr\.|, RD$/.test(x.name)).map((x) => x.name.replace(/,.*$/, ""));
+  return "All of your doctors are in network with Larkspur: " + docs.slice(0, -1).join(", ") + " and " + docs[docs.length - 1] + ". So are Corvale Labs, Fennick Imaging and your pharmacy.\n" +
+    (out.length ? "One place isn't: " + out[0].name + ", where your physical therapy referral was sent. " + cost + switchOffer() + SHOW("ref-3") : "");
+}
 function doMessage(to, text) {
   return "Sent. " + to + " has your message. They usually reply within one business day." + DO({ type: "message", to, text });
 }
@@ -1273,7 +1324,7 @@ function referralTalk(r) {
   script.last = r.id;
   const ap = r.appointment && byId[r.appointment];
   if (r.status === "booked") return capFirst(who(r)) + " is approved, and your first visit with " + r.to + " is " + (ap && !ap.cancelled ? "booked for " + slotWhen(ap) : "on the books") + ". Nothing else to do." + SHOW(r.id, ap ? ap.id : []);
-  if (r.status === "pending") return capFirst(who(r)) + " is still with Larkspur for review. That usually takes " + r.typicalWait + ", and it went in on " + F.long.format(r.submitted) + ". Nothing to do yet." + SHOW(r.id);
+  if (r.status === "pending") return capFirst(who(r)) + " is still with Larkspur for review. That usually takes " + r.typicalWait + ", and it went in on " + F.long.format(r.submitted) + "." + (inNetwork(r.place) === false ? " One thing to know: " + r.to + " is out of network with your plan, so it would cost you more." + switchOffer() : " Nothing to do yet.") + SHOW(r.id);
   return offerSlots(r, "book", capFirst(who(r)) + " is approved and good until " + F.long.format(r.expires).replace(/^\w+, /, "") + ", but the first visit isn't booked yet. I can book it with " + r.to + ". ") + SHOW(r.id);
 }
 function billTalk(b, spoken) {
@@ -1363,6 +1414,9 @@ function scripted(input, spoken) {
   if (has(/what can you (do|help)|who are you|what are you|how does this work|^help( me)?$/)) {
     return "I look after the practical side of your care. I can order a ride to a visit, move or cancel appointments, book tests, pay bills, renew or refill prescriptions, message an office and set reminders. Just tell me what's going on.";
   }
+
+  /* in network or not */
+  if (has(/in.?network|out.of.network|\bnetwork\b|(take|accept)s? my (insurance|plan)|(covered|in) (by|under|on|with) my (insurance|plan)/)) return networkTalk(t);
 
   /* getting there */
   if (has(/\b(rides?|uber|lyft|taxi|cab|driver|transportation)\b|pick me up|drive me|no way to get|way to get there|how (do|will|am) i (get|going to get) there/)) {
@@ -2134,6 +2188,7 @@ function agentPrompt(typed) {
     typed ? null : "- The patient hears you and reads nothing. Talk like a very good concierge on the phone: warm, calm and brief. One to three short sentences a turn, with contractions. Never recite a list. If there are more than three things, name the two or three most pressing and offer the rest.",
     typed ? null : "- Their words reach you through speech recognition, so read past small mishearings. If you really can't tell what they meant, ask once, briefly.",
     "- Use only the records below and what the tools tell you. Never invent an appointment, result, amount, phone number, date or open slot. If something is not in the records, say you don't see it and say who could answer, with the phone number from the records.",
+    "- In network or not: the records say it for every doctor, clinic, lab and the pharmacy (providersAndNetwork, and network on each record). Answer straight from that, and say what it means for cost: the usual copay in network, insurance.outOfNetworkCare out of network. For anyone who is not listed, say you can't see them in the plan's directory here and give Larkspur member services. If a referral is going to an out-of-network clinic, say so plainly and offer to message the referring doctor's office asking them to send it to the in-network clinic named in the note instead.",
     typed ? null : "- Say dates the natural way with the weekday, for example \"Tuesday, December 8 at 9:40 in the morning\". Say money the natural way, for example \"eighty-six dollars and forty cents\".",
     "- Never say a record id (like apt-1) or a slot letter out loud. Those are only for the tools.",
     "- You are not a clinician. Do not diagnose, explain what symptoms mean, or advise on changing treatment or doses. You may say in plain words what a test or visit is for and repeat prep instructions from the records. For new or worrying symptoms, point to the doctor's office. For anything that could be an emergency (chest pain, trouble breathing, signs of a stroke, heavy bleeding, thoughts of self-harm), tell them to call 911 now.",
