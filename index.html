@@ -560,6 +560,10 @@ const pastDue = () => bills("pastdue").reduce((s, r) => s + r.youOwe, 0);
 const pickupTime = (r) => fromMin(Math.floor((toMin(r.time) - r.driveMinutes - (r.arriveEarly || 15)) / 5) * 5);
 const fare = (r) => "$" + Math.round(r.driveMinutes * 0.55 + 3) + " to $" + Math.round(r.driveMinutes * 0.75 + 5);
 const rideWhen = (r) => r.ride.custom || F.long.format(r.date) + " at " + pickupTime(r);
+const lengthMin = (r) => { const m = /(\d+)\s*(hour|minute)/.exec(r.length || ""); return m ? +m[1] * (m[2] === "hour" ? 60 : 1) : 30; };
+const homeTime = (r) => fromMin(Math.ceil((toMin(r.time) + lengthMin(r)) / 5) * 5);    // when the visit should be over
+const homeWhen = (r) => r.rideHome.custom || F.long.format(r.date) + " at " + homeTime(r);
+const goingHome = (a) => String(a.type) === "ride_home" || String(a.type) === "cancel_ride_home" || /^(home|back)/i.test(String(a.to || ""));
 
 function attention() {
   const out = [], a1 = byId["apt-1"];
@@ -624,7 +628,9 @@ const SYSTEMS = {
 };
 const BTS = {
   ride: ["rides", "Only to a visit or test on her record, and she hears the pickup time and the fare before she says yes."],
+  ride_home: ["rides", "Only from a visit or test on her record back to her home address, and she hears the pickup time and the fare before she says yes."],
   cancel_ride: ["rides", "Only rides the concierge booked itself."],
+  cancel_ride_home: ["rides", "Only rides the concierge booked itself."],
   reschedule: ["schedule", "Only into a time the clinic has opened. It cannot squeeze her in or overrule the clinic."],
   cancel: ["schedule", "Only her own visits. The clinic's cancellation rules still apply."],
   book: ["schedule", "Only into a time the clinic has opened, and only for a test or referral a doctor has already ordered."],
@@ -646,6 +652,8 @@ function behind([key, limit]) {
       h("dt", { text: "Record kept" }), h("dd", { text: "Logged with the time and details, where Dana and her care team can see it." })));
 }
 function act(a) {
+  if (a && typeof a === "object" && goingHome(a) && /^(cancel_)?ride(_home)?$/.test(String(a.type)))   // a ride with "to": "home" is the ride home
+    a = Object.assign({}, a, { type: /^cancel/.test(String(a.type)) ? "cancel_ride_home" : "ride_home" });
   const el = carryOut(a);
   if (!el) return null;
   const how = BTS[String(a.type)];
@@ -658,6 +666,21 @@ function carryOut(a) {
   const r = a.id ? byId[String(a.id)] : null;
   const whenOf = (x) => F.long.format(x.date) + " at " + x.time;
   switch (String(a.type)) {
+    case "ride_home": {
+      if (!r || !r.driveMinutes || r.cancelled || r.status === "done") return null;
+      const custom = a.pickup ? String(a.pickup).slice(0, 60) : null;
+      if (!custom && !(r.date && r.time)) return null;
+      r.rideHome = { custom };
+      note("Ordered an Uber home from " + r.place + ", pickup " + homeWhen(r));
+      return receipt("Uber home ordered", [["Pickup", homeWhen(r)], ["From", r.place + (r.address ? ", " + r.address : "")], ["To", "Home, " + HOME],
+        ["Estimate", fare(r) + ", charged to " + CARD], ["If the visit runs long", "The driver waits 10 minutes. Tell your concierge and the pickup moves."],
+        ["Driver", "Name and car arrive by text 10 minutes before pickup"]]);
+    }
+    case "cancel_ride_home": {
+      if (!r || !r.rideHome) return null;
+      r.rideHome = null; note("Cancelled the Uber home from " + r.place);
+      return receipt("Uber home cancelled", [["Ride from", r.place], ["Fee", "None"]]);
+    }
     case "ride": {
       if (!r || !r.driveMinutes || r.cancelled || r.status === "done") return null;
       const custom = a.pickup ? String(a.pickup).slice(0, 60) : null;
@@ -680,11 +703,12 @@ function carryOut(a) {
       r.date = s.date; r.time = s.time;
       note("Moved " + r.title.toLowerCase() + " to " + whenOf(r));
       return receipt("Visit moved", [["What", r.title], ["Was", was], ["Now", whenOf(r)], ["Where", r.place],
-        ["Uber", r.ride && !r.ride.custom ? "Moved too. New pickup " + pickupTime(r) : ""]]);
+        ["Uber", r.ride && !r.ride.custom ? "Moved too. New pickup " + pickupTime(r) : ""],
+        ["Uber home", r.rideHome && !r.rideHome.custom ? "Moved too. New pickup " + homeTime(r) : ""]]);
     }
     case "cancel": {
       if (!r || r.kind !== "appointment" || r.cancelled) return null;
-      r.cancelled = true; const hadRide = !!r.ride; r.ride = null;
+      r.cancelled = true; const hadRide = !!(r.ride || r.rideHome); r.ride = null; r.rideHome = null;
       note("Cancelled " + r.title.toLowerCase() + " with " + r.with);
       return receipt("Visit cancelled", [["What", r.title + " with " + r.with], ["Was", whenOf(r)], ["Uber", hadRide ? "Cancelled too" : ""]]);
     }
@@ -782,11 +806,11 @@ function detailRows(r) {
   const add = (k, v) => { if (v != null && v !== "") rows.push([k, v]); };
   switch (r.kind) {
     case "appointment":
-      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("Bring", r.bring); add("Before", r.prep);
+      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); if (r.rideHome) add("Uber home", "Pickup " + homeWhen(r)); add("Bring", r.bring); add("Before", r.prep);
       add("Copay", r.copay ? usd(r.copay) : "None"); add("Network", netWord(r)); add("Phone", r.phone); break;
     case "test":
       if (r.status === "done") { add("Done", F.long.format(r.doneOn)); break; }
-      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); add("When", r.status === "scheduled" ? F.long.format(r.date) + " at " + r.time : r.hours);
+      add("Where", r.address); if (r.ride) add("Uber", "Pickup " + rideWhen(r)); if (r.rideHome) add("Uber home", "Pickup " + homeWhen(r)); add("When", r.status === "scheduled" ? F.long.format(r.date) + " at " + r.time : r.hours);
       add("Prep", r.prep); add("Needed for", r.neededForText); add("Last done", r.lastDone); add("Cost", r.coverage); add("Network", netWord(r)); add("Phone", r.phone); break;
     case "referral":
       add("Next step", r.nextStep);
@@ -822,7 +846,8 @@ function card(r, opts) {
     h("h3", { text: r.title }),
     sublines(r).map((s) => h("p", { text: s })),
     h("div", { class: "pills" }, h("span", { class: "pill " + tone, text: label.trim() }),
-      r.ride ? h("span", { class: "pill good", text: "Uber ordered" }) : null));
+      r.ride ? h("span", { class: "pill good", text: "Uber ordered" }) : null,
+      r.rideHome ? h("span", { class: "pill good", text: "Uber home ordered" }) : null));
   const head = h("div", { class: "card-head" },
     r.date && !r.cancelled ? dateBlock(r.date) : null, main,
     r.kind === "bill" && r.status !== "processing" ? h("div", { class: "amount", text: usd(r.youOwe) }) : null);
@@ -969,7 +994,7 @@ $("#tab-how").addEventListener("click", () => showView("how"));
 function forModel(r) {
   const o = {};
   for (const [k, v] of Object.entries(r)) {
-    if (k === "openSlots" || k === "ride" || k === "driveMinutes" || k === "arriveEarly") continue;
+    if (k === "openSlots" || k === "ride" || k === "rideHome" || k === "driveMinutes" || k === "arriveEarly") continue;
     o[k] = v instanceof Date ? F.full.format(v) + " (" + rel(v) + ")" : v;
   }
   o.statusInPlainWords = statusOf(r)[0].trim();
@@ -980,6 +1005,9 @@ function forModel(r) {
       : { ordered: false, driveMinutes: r.driveMinutes, estimatedFare: fare(r),
           pickupIfOrdered: r.date && r.time ? F.long.format(r.date) + " at " + pickupTime(r) + " from home" : "walk-in with no set time, so ask what day and time to be picked up" };
   }
+  if (o.uber) o.uberHome = r.rideHome ? { ordered: true, pickup: homeWhen(r) + " from " + r.place }
+    : { ordered: false, estimatedFare: fare(r),
+        pickupIfOrdered: r.date && r.time ? F.long.format(r.date) + " at " + homeTime(r) + " from " + r.place + ", when the visit should be over" : "no set time, so ask what day and time to be picked up" };
   if (reminders.has(r.id)) o.reminderSet = true;
   const net = r.place ? inNetwork(r.place) : null;
   if (net != null) o.network = net ? "in network" : "out of network";
@@ -1017,7 +1045,7 @@ function buildContext(spoken) {
     "- If asked about something other than their health care, say briefly that you only handle their care and offer what you can help with.",
     "",
     "Think one step ahead. This is the most important part of the job:",
-    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
+    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They need to get home after a visit: offer the ride home the same way. After ordering a ride there, ask if they want one home too. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
     "- Make one clear offer at a time, as a yes-or-no question that includes the key detail (pickup time, new date, amount).",
     "- Offer first. Act only when the patient has said yes or has directly asked you to do it. Never act in the same answer where you make the offer.",
     "- After acting, say it is done in one or two sentences with the details. Then mention one related thing they may want next, if there is one.",
@@ -1027,7 +1055,9 @@ function buildContext(spoken) {
     "[[do: {\"type\":\"ride\",\"id\":\"apt-1\"}]]",
     "Action types:",
     "- ride: order an Uber from home to a visit or test. {\"type\":\"ride\",\"id\":\"<record id>\"}. For a walk-in with no set time, or if the patient wants a different pickup, add \"pickup\":\"<day and time in words>\".",
+    "- ride home: order an Uber from a visit or test back home. {\"type\":\"ride\",\"id\":\"<record id>\",\"to\":\"home\"}. The pickup is uberHome.pickupIfOrdered, when the visit should be over; add \"pickup\" for a walk-in or if the patient wants another time.",
     "- cancel_ride: {\"type\":\"cancel_ride\",\"id\":\"<record id>\"}",
+    "- cancel the ride home: {\"type\":\"cancel_ride\",\"id\":\"<record id>\",\"to\":\"home\"}",
     "- reschedule: move an appointment or scheduled test to one of its openSlots. {\"type\":\"reschedule\",\"id\":\"apt-1\",\"slot\":\"b\"}. An ordered Uber moves with it.",
     "- cancel: cancel an appointment. {\"type\":\"cancel\",\"id\":\"apt-1\"}",
     "- book: book a test or referral visit that is not scheduled yet into one of its openSlots. {\"type\":\"book\",\"id\":\"scr-1\",\"slot\":\"a\"}",
@@ -1180,6 +1210,25 @@ function fixOffer(id) {
 }
 
 /* actions: say it is done, and hand the app the step to carry out */
+function offerRideHome(r, lead) {
+  script.last = r.id;
+  if (r.rideHome) return "You already have an Uber home from " + who(r) + ". Pickup is " + homeWhen(r) + " at " + r.place + "." + SHOW(r.id);
+  if (!(r.date && r.time)) {
+    script.offer = { kind: "pickuphome", id: r.id };
+    return (lead || "") + "I can order an Uber home from " + r.place + ". It's a walk-in, so what day and time should it pick you up there?";
+  }
+  script.offer = { kind: "ridehome", id: r.id };
+  return (lead || "") + "Would you like me to order an Uber home from " + who(r) + "? It would pick you up at " + r.place + " at " + homeTime(r) +
+    " on " + F.long.format(r.date) + ", when the visit should be over, and should cost about " + fare(r) + ".";
+}
+function doRideHome(r, pickup) {
+  script.last = r.id;
+  if (!r.driveMinutes || r.cancelled || r.status === "done" || !(pickup || (r.date && r.time))) return "I can't order a ride for that one. " + r.place + " can help at " + r.phone + ".";
+  let out = "Done. Your Uber home from " + r.place + " is ordered. Pickup is " + (pickup || F.long.format(r.date) + " at " + homeTime(r)) + ", about " + fare(r) +
+    " on your " + CARD + ". If the visit runs long, tell me and I'll move it.";
+  if (!r.ride && r.date && r.time) { script.offer = { kind: "ride", id: r.id }; out += " Do you need a ride there as well?"; }
+  return out + DO(pickup ? { type: "ride", id: r.id, to: "home", pickup } : { type: "ride", id: r.id, to: "home" });
+}
 function doRide(r, pickup) {
   script.last = r.id;
   if (!r.driveMinutes || r.cancelled || r.status === "done" || !(pickup || (r.date && r.time))) return "I can't order a ride for that one. " + r.place + " can help at " + r.phone + ".";
@@ -1187,6 +1236,7 @@ function doRide(r, pickup) {
     " on your " + CARD + ". The driver's name and car will come by text 10 minutes before.";
   const first = stillToDo(r)[0];
   if (first && !reminders.has(first.id)) { script.offer = { kind: "remind", id: first.id }; out += " One more thing: " + who(first) + " still needs to be done before that visit. Want me to set a reminder?"; }
+  else if (!r.rideHome && r.date && r.time) { script.offer = { kind: "ridehome", id: r.id }; out += " Would you like a ride home afterwards too? It would pick you up at " + homeTime(r) + "."; }
   return out + DO(pickup ? { type: "ride", id: r.id, pickup } : { type: "ride", id: r.id });
 }
 function doMove(r, s) {
@@ -1371,6 +1421,8 @@ function pickupWords(raw) {
 function settleOffer(o, t, raw) {
   const r = o.id ? byId[o.id] : null, no = NO.test(t), yes = !no && YES.test(t);
   switch (o.kind) {
+    case "pickuphome": { const when = pickupWords(raw); return when && !no ? doRideHome(r, when) : no ? "Okay, no ride home for now." : null; }
+    case "ridehome": return yes ? doRideHome(r) : no ? "Okay, no ride home. Tell me if that changes." : null;
     case "pickup": { const when = pickupWords(raw); return when && !no ? doRide(r, when) : no ? "Okay, no ride for now." : null; }
     case "ride": return yes ? doRide(r) : no ? (o.orMove && r.openSlots && r.openSlots.length && r.date ? offerSlots(r, "reschedule", "No problem. Would you rather move it to another day? ") : "Okay, no ride. Tell me if that changes.") : null;
     case "reschedule": case "book": {
@@ -1419,8 +1471,20 @@ function scripted(input, spoken) {
   if (has(/in.?network|out.of.network|\bnetwork\b|(take|accept)s? my (insurance|plan)|(covered|in) (by|under|on|with) my (insurance|plan)/)) return networkTalk(t);
 
   /* getting there */
-  if (has(/\b(rides?|uber|lyft|taxi|cab|driver|transportation)\b|pick me up|drive me|no way to get|way to get there|how (do|will|am) i (get|going to get) there/)) {
+  if (has(/\b(rides?|uber|lyft|taxi|cab|driver|transportation)\b|pick me up|drive me|no way to get|way to get there|how (do|will|am) i (get|going to get) (there|home|back)|(get|getting|go|going|take me|bring me) (back )?home|way (back )?home/)) {
     const needsRide = (x) => x.driveMinutes && !x.cancelled && x.status !== "done";
+    if (has(/\b(ride|uber|lyft|taxi|cab|lift|get|go|going|way|drive me|take me|bring me|pick me up) (back )?home\b|home (from|after)|\bback home\b|ride back|return (ride|trip)|round.?trip|pick me up (after|from|at the|when)|after(wards?)? (the|my) (appointment|visit|exam|test)|when (it'?s|i'?m) (over|done|finished)/)) {
+      const canHome = (x) => x.driveMinutes && !x.cancelled && x.status !== "done";
+      if (has(/\bcancel\b/)) {
+        const r = named(t, (x) => x.rideHome) || lastIf((x) => x.rideHome) || soonest((x) => x.rideHome) || R.find((x) => x.rideHome);
+        if (!r) return "I don't see an Uber home on order right now.";
+        script.last = r.id;
+        return "Done. I cancelled the Uber home from " + r.place + ". There's no fee." + DO({ type: "cancel_ride", id: r.id, to: "home" });
+      }
+      const r = named(t, canHome) || lastIf((x) => canHome(x) && !x.rideHome) || soonest((x) => canHome(x) && !x.rideHome && x.kind === "appointment") || soonest(canHome);
+      if (!r) return "I don't see a visit coming up that needs a ride home.";
+      return named(t, canHome) && r.date && !r.rideHome && has(/\b(order|book|call|schedule|send|request|arrange)\b/) ? doRideHome(r) : offerRideHome(r, "");
+    }
     const trouble = has(/fell through|fall through|disappear|bail|backed out|flaked|can'?t|cannot|won'?t|not (going to|gonna)|no longer|isn'?t coming|cancel+ed|broke|in the shop|lost my|don'?t have|no ride|without a ride|have no|no way/);
     if (has(/\bcancel\b/) && !trouble) {
       const r = named(t, (x) => x.ride) || lastIf((x) => x.ride) || soonest((x) => x.ride) || R.find((x) => x.ride);
@@ -2195,7 +2259,7 @@ function agentPrompt(typed) {
     "- If asked about something other than their health care, say briefly that you only handle their care and offer what you can help with.",
     "",
     "Think one step ahead. This is the most important part of the job:",
-    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
+    "- When the patient mentions a problem, work out what would fix it and offer to do it. Their ride fell through: offer to order an Uber, with the pickup time and fare from the record. They need to get home after a visit: offer the ride home the same way. After ordering a ride there, ask if they want one home too. They can't make a time: offer the open slots. A bill is past due: offer to pay it from the HSA card or the " + CARD + ". A medicine is running out with no refills: offer to ask the doctor to renew it. They haven't done a test a visit depends on: say so and offer a ride or a reminder.",
     "- Make one clear offer at a time, as a yes-or-no question that includes the key detail (pickup time, new date, amount).",
     "- Offer first. Act only when the patient has said yes or has directly asked you to do it.",
     "- After acting, say it is done in one or two sentences with the details. Then mention one related thing they may want next, if there is one.",
@@ -2203,7 +2267,9 @@ function agentPrompt(typed) {
     "",
     "How to act: call the do_action tool. It carries the action out in the app, puts a receipt on the patient's screen, and answers with what happened and the updated record. Fields: type, and whichever of id, slot, method, pickup, to, text that type needs.",
     "- ride: order an Uber from home to a visit or test. type ride, id the record id. For a walk-in with no set time, or if the patient wants a different pickup, add pickup, the day and time in words.",
+    "- ride home: order an Uber from a visit or test back home. type ride, id the record id, to home. The pickup is uberHome.pickupIfOrdered, when the visit should be over; add pickup for a walk-in or if the patient wants another time.",
     "- cancel_ride: type cancel_ride, id the record id.",
+    "- cancel the ride home: type cancel_ride, id the record id, to home.",
     "- reschedule: move an appointment or scheduled test to one of its openSlots. type reschedule, id, slot the slot letter. An ordered Uber moves with it.",
     "- cancel: cancel an appointment. type cancel, id.",
     "- book: book a test or referral visit that is not scheduled yet into one of its openSlots. type book, id, slot.",
